@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Particle Life 人工生命シミュレーター | BEROTA</title>
+<meta name="description" content="粒子が引き合い、結合し、種類を変えて、細胞や群れができていく Particle Life のシミュレーター。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="life.css?v=3">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud"></div>
+<div id="pick" hidden></div>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>Particle Life 人工生命シミュレーター</h1>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="play" class="primary">一時停止</button>
+      <button id="restart">最初から</button>
+      <button id="hide">設定を隠す</button>
+    </div>
+
+    <h2>モード</h2>
+    <div id="modes" class="presets"></div>
+
+    <h2>プリセット</h2>
+    <div id="presets" class="presets"></div>
+    <div class="buttons row"><button id="new-rules">新しい法則</button></div>
+    <label class="inline idrow">ID <input type="text" id="rid" inputmode="numeric" spellcheck="false"></label>
+    <div id="kinds"></div>
+    <div id="p-timer"></div>
+
+    <section data-need="energy">
+      <h2>光</h2>
+      <div id="light-modes" class="presets"></div>
+      <div id="p-light"></div>
+      <label class="check"><input type="checkbox" id="show-light" checked> 表示 <kbd>L</kbd></label>
+    </section>
+
+    <h2>摩擦と温度</h2>
+    <div id="p-mu"></div>
+    <div id="p-T"></div>
+
+    <h2>法則</h2>
+    <p class="note">マスをクリックで変更</p>
+    <h3>引力と斥力</h3>
+    <p class="note">行 → 列　<span class="g">■</span> 近づく　<span class="r">■</span> 離れる</p>
+    <div id="matrix" class="grid"></div>
+    <h3>結合</h3>
+    <p class="note">● 結合する組</p>
+    <div id="gbond" class="grid"></div>
+    <h3>種類ごとの性質</h3>
+    <div id="props"></div>
+    <section data-need="meta">
+      <h3>消す</h3>
+      <p class="note">行 が 列 を消す</p>
+      <div id="geat" class="grid"></div>
+    </section>
+    <section data-need="react">
+      <h3>反応</h3>
+      <p class="note">行 + 列 → マス</p>
+      <div id="greact" class="grid"></div>
+      <div id="react-list"></div>
+    </section>
+    <section data-need="energy">
+      <h3>エネルギーを奪う</h3>
+      <p class="note">行 ← 列</p>
+      <div id="gdrain" class="grid"></div>
+    </section>
+
+    <h2>粒子と表示</h2>
+    <div id="p-N"></div>
+    <div id="p-speed"></div>
+    <label class="check"><input type="checkbox" id="show-bonds"> 結合の線 <kbd>B</kbd></label>
+
+    <p class="keys"><kbd>Space</kbd> 一時停止　<kbd>R</kbd> 最初から　<kbd>N</kbd> 新しい法則　<kbd>H</kbd> 設定<br>
+    ホイール 拡大・縮小　右ドラッグ 移動<br>左ドラッグ かき混ぜ　クリック かたまりを調べる</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>粒子</dt><dd>画面の円。色が種類を表す。</dd>
+      <dt>法則</dt><dd>種類どうしの引力と斥力、結合、反応の決まり。</dd>
+      <dt>引力と斥力</dt><dd>行の粒子が列の粒子に近づく強さ。緑は近づき、赤は離れる。A → B と B → A は別々に決まる。</dd>
+      <dt>結合</dt><dd>触れた 2 粒子をつなぐばね。伸びすぎると切れる。ときどき自然にも切れる。</dd>
+      <dt>結合数</dt><dd>1 粒子が持てる結合の数の上限。</dd>
+      <dt>かたまり</dt><dd>結合でつながった粒子の集まり。ぼかした 1 つの円で表示。左上の数は 4 粒子以上のもの。</dd>
+      <dt>移動中</dt><dd>5 粒子以上のかたまりで、重心の速さが 0.2 を超えるもの。</dd>
+      <dt>摩擦</dt><dd>粒子の速度が落ちる速さ。</dd>
+      <dt>温度</dt><dd>粒子がランダムに揺れる強さ。</dd>
+      <dt>法則の変化</dt><dd>決めた時間ごとに、法則が別のものに変わる。</dd>
+      <dt>ID</dt><dd>法則と設定を表す番号。入力すると同じ法則で始まる。粒子の配置は毎回変わる。</dd>
+      <div data-need="energy">
+        <dt>内部エネルギー</dt><dd>粒子がためているエネルギー。光を吸うと増え、引力と斥力で動くと減る。明るい粒子ほど多い。</dd>
+        <dt>光</dt><dd>内部エネルギーの源。黄色い場所ほど明るい。</dd>
+        <dt>一様</dt><dd>どこも同じ明るさ。</dd>
+        <dt>ランダム</dt><dd>明るい場所が 6 か所。「最初から」で場所が変わる。</dd>
+        <dt>移動</dt><dd>明るい場所が 3 か所、ゆっくり動く。</dd>
+        <dt>昼と夜</dt><dd>全体が 60 秒ごとに明るくなり、暗くなる。</dd>
+        <dt>光の吸収率</dt><dd>その種類が光を吸う割合。大きいほど多く吸う。</dd>
+        <dt>結合とエネルギー</dt><dd>結合するとき 2 粒子で 0.6 払う。内部エネルギーの少ない粒子の結合ほど切れやすい。結合した粒子どうしで内部エネルギーを分け合う。</dd>
+        <dt>エネルギーを奪う</dt><dd>行の粒子が、触れた列の粒子から内部エネルギーを取る。</dd>
+        <dt>光の吸収、放熱</dt><dd>1 秒あたりに吸った光と、摩擦などで熱になったエネルギー。</dd>
+        <dt>エネルギー</dt><dd>内部エネルギー、化学エネルギー、結合のエネルギーの合計。</dd>
+      </div>
+      <div data-need="chem">
+        <dt>材料</dt><dd>灰色の粒子。結合しない。反応でほかの種類に変わる。ほかの種類はときどき材料に戻る。</dd>
+      </div>
+      <div data-need="react">
+        <dt>反応</dt><dd>■+■→■ は、左の粒子が真ん中の粒子に触れて、右の種類に変わること。表では 行 + 列 → マス。</dd>
+      </div>
+      <div data-need="meta">
+        <dt>代謝</dt><dd>粒子が生まれ、ほかの種類に変わり、消えていくモード。粒子の数が変わる。</dd>
+        <dt>消す</dt><dd>行の粒子が、触れた列の粒子を消す。消した側の寿命は 0 から数え直す。</dd>
+        <dt>生む</dt><dd>その種類の粒子が、間隔ごとにすぐ隣へ粒子を 1 つ生む。</dd>
+        <dt>間隔</dt><dd>生んでから次に生むまでの時間。</dd>
+        <dt>寿命</dt><dd>生まれてから、または最後に消してから、消えるまでの時間。なし は消えない。</dd>
+        <dt>上限</dt><dd>粒子の数の上限。最初の数の 2 倍。上限の間は生まれない。</dd>
+      </div>
+      <div data-need="energy chem">
+        <dt>化学エネルギー</dt><dd>種類ごとに決まったエネルギー。高い種類に変わるときは内部エネルギーを払い、低い種類に変わるときは受け取る。材料は 0。</dd>
+        <dt>材料に戻る</dt><dd>内部エネルギーの少ない粒子ほど戻りやすい。</dd>
+      </div>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="sim.js?v=3"></script>
+<script src="main.js?v=3"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

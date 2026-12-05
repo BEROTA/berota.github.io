@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>惑星形成シミュレーター | BEROTA</title>
+<meta name="description" content="粒子が合体して惑星ができる様子と、超新星爆発のあとに新しい天体ができる様子のシミュレーター。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="planets.css">
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="hud"></div>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>惑星形成シミュレーター</h1>
+  <p id="lead" class="lead">ぶつかった粒子が合体し、惑星に成長</p>
+
+  <div id="modes" class="modes">
+    <button data-mode="disk" class="on">惑星形成</button>
+    <button data-mode="sn">超新星爆発</button>
+  </div>
+
+  <div class="buttons">
+    <button id="play" class="primary">開始</button>
+    <button id="reset">最初から</button>
+    <button id="hide">設定を隠す</button>
+  </div>
+
+  <h2>プリセット</h2>
+  <div id="presets" class="presets"></div>
+
+  <h2>初期配置</h2>
+  <p id="init-note" class="note">開始後の変更は「最初から」で反映</p>
+  <div id="init-params"></div>
+
+  <h2>いつでも変更可</h2>
+  <div id="live-params"></div>
+
+  <div id="wind-box">
+    <h2>恒星風</h2>
+    <div id="wind-params"></div>
+  </div>
+
+  <h2>表示</h2>
+  <label class="check"><input type="checkbox" id="show-label" checked> <span id="label-name">惑星の質量</span> <kbd>L</kbd></label>
+  <label class="check"><input type="checkbox" id="show-trail" checked> 軌跡 <kbd>T</kbd></label>
+  <label class="check"><input type="checkbox" id="show-vec"> 速度ベクトル <kbd>V</kbd></label>
+  <p class="keys"><kbd>Space</kbd> 開始・一時停止　<kbd>R</kbd> 最初から　<kbd>H</kbd> 設定を隠す　ホイールで拡大・縮小</p>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="planets.js"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

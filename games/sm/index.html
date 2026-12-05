@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>素粒子標準模型シミュレーター | BEROTA</title>
+<meta name="description" content="置いた素粒子が崩壊・衝突し、その反応をファインマン図で表示するシミュレーター。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sm.css">
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="hud"></div>
+
+<section id="card">
+  <div class="card-head">
+    <div class="tabs"><button data-tab="rx" class="on">反応の図</button><button data-tab="pt">粒子</button></div>
+    <button id="card-hide" title="F">隠す</button>
+  </div>
+  <div id="tab-rx">
+    <div id="rx-svg"></div>
+    <div class="rx-side">
+      <div id="rx-title">反応のファインマン図をここに表示</div>
+      <div id="rx-force"></div>
+      <p id="rx-text"></p>
+      <div id="rx-chips"></div>
+    </div>
+  </div>
+  <div id="tab-pt" hidden></div>
+</section>
+<button id="card-show" class="card-show" hidden>図を表示</button>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>素粒子標準模型シミュレーター</h1>
+  <p class="lead">置いた素粒子が崩壊・衝突し、その反応をファインマン図で表示します。</p>
+
+  <div class="buttons">
+    <button id="play" class="primary">開始</button>
+    <button id="clear">全部消す</button>
+    <button id="hide">設定を隠す</button>
+  </div>
+
+  <h2>置く粒子</h2>
+  <p class="note">クリックで配置、ドラッグで発射。長く引くほど高速。</p>
+  <div id="sm-table"></div>
+  <div id="had-table" class="presets"></div>
+  <label class="check"><input type="checkbox" id="anti"> 反粒子にする <kbd>A</kbd></label>
+
+  <h2>プリセット</h2>
+  <div id="presets" class="presets"></div>
+
+  <h2>設定</h2>
+  <div id="p-em"></div>
+  <div id="p-weak"></div>
+  <div id="p-strong"></div>
+  <div id="p-react"></div>
+  <div id="p-speed"></div>
+  <label class="check"><input type="checkbox" id="bounce"> 画面の端で跳ね返す <kbd>B</kbd></label>
+  <label class="check"><input type="checkbox" id="tree"> tree レベルの反応だけ <kbd>T</kbd></label>
+
+  <h2>表示</h2>
+  <label class="check"><input type="checkbox" id="show-label" checked> 粒子と反応の名前 <kbd>L</kbd></label>
+  <label class="check"><input type="checkbox" id="show-nu" checked> ニュートリノ <kbd>N</kbd></label>
+  <label class="check"><input type="checkbox" id="hide-soft"> エネルギーの低い粒子を隠す <kbd>E</kbd></label>
+  <div id="p-emin"></div>
+  <label class="check"><input type="checkbox" id="pause-main"> 主な反応のたびに一時停止 <kbd>P</kbd></label>
+
+  <p class="keys"><kbd>Space</kbd> 開始・一時停止　<kbd>Delete</kbd> 全部消す　<kbd>H</kbd> 設定　<kbd>F</kbd> 図　<kbd>0</kbd> 表示リセット　ホイール 拡大・縮小　右ドラッグ 移動　粒子をクリック 詳細</p>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="data.js"></script>
+<script src="feynman.js"></script>
+<script src="sim.js"></script>
+<script src="main.js"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

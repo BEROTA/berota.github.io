@@ -1,0 +1,200 @@
+:root {
+  --bg: #05060f;
+  --panel: rgba(20, 22, 43, 0.94);
+  --edge: #0b0c1a;
+  --hi: #3a3f7a;
+  --text: #f2f0e6;
+  --muted: #9aa0d0;
+  --gold: #ffcc4d;
+  --green: #5fd38d;
+  --pw: min(330px, 100vw);
+  --sh: 150px;
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "DotGothic16", system-ui, sans-serif;
+}
+
+#sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+
+#sky.drag { cursor: grabbing; }
+
+#hud {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: nowrap;
+  pointer-events: none;
+  background: rgba(11, 12, 26, 0.72);
+  border: 2px solid var(--edge);
+}
+
+#hud b { font-weight: normal; color: var(--gold); }
+#hud .state { color: var(--green); }
+
+#strip {
+  position: fixed;
+  left: 0;
+  right: var(--pw);
+  bottom: 0;
+  height: var(--sh);
+  display: flex;
+  background: rgba(11, 12, 26, 0.86);
+  border-top: 3px solid var(--edge);
+  box-shadow: inset 0 2px 0 var(--hi);
+}
+
+body.nopanel #strip { right: 0; }
+
+#wave { flex: 1; min-width: 0; height: 100%; display: block; }
+#ring { width: var(--sh); height: 100%; display: block; border-left: 2px solid var(--edge); }
+
+#panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--pw);
+  overflow-y: auto;
+  padding: 14px 18px 24px;
+  background: var(--panel);
+  border-left: 4px solid var(--edge);
+  box-shadow: inset 3px 0 0 var(--hi);
+}
+
+.back {
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.back:hover { color: var(--gold); }
+
+h1 {
+  margin: 8px 0 4px;
+  font-size: 22px;
+  font-weight: normal;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #8a5a00;
+}
+
+.lead {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+h2 {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: normal;
+  color: var(--green);
+}
+
+.buttons, .presets, .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tabs { margin: 10px 0 12px; }
+
+button {
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+  background: #23264a;
+  border: 3px solid var(--edge);
+  box-shadow: inset 2px 2px 0 var(--hi), 3px 3px 0 var(--edge);
+}
+
+button:hover { background: var(--hi); }
+
+button.primary {
+  color: var(--edge);
+  background: var(--gold);
+  box-shadow: inset 2px 2px 0 #ffe59a, 3px 3px 0 var(--edge);
+}
+
+button.primary:hover { background: #ffd970; }
+
+.presets button { padding: 2px 8px; font-size: 13px; }
+
+.tabs button.on, .presets button.on {
+  color: var(--edge);
+  background: var(--green);
+  box-shadow: inset 2px 2px 0 #a8f0c4, 3px 3px 0 var(--edge);
+}
+
+.param {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 6px 0;
+  font-size: 14px;
+}
+
+.param output { font-size: 13px; color: var(--gold); }
+
+.param input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--gold);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.check input { accent-color: var(--gold); }
+
+kbd {
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--muted);
+}
+
+.keys { font-size: 12px; line-height: 2; color: var(--muted); }
+
+.words { margin: 0; font-size: 13px; line-height: 1.7; }
+.words dt { margin-top: 10px; color: var(--gold); }
+.words dd { margin: 2px 0 0; color: var(--muted); }
+
+.show-panel { position: fixed; top: 12px; right: 12px; }
+
+@media (max-width: 760px) {
+  :root { --sh: 110px; }
+  #panel { top: auto; width: 100vw; height: 45vh; border-left: none; border-top: 4px solid var(--edge); box-shadow: inset 0 3px 0 var(--hi); }
+  #strip { right: 0; bottom: 45vh; }
+  body.nopanel #strip { bottom: 0; }
+  #hud { top: 8px; left: 8px; right: 84px; font-size: 11px; white-space: normal; }
+}

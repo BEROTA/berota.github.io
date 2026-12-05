@@ -1,0 +1,543 @@
+// Particle Life 人工生命シミュレーターの画面: 描画、拡大と移動、設定パネル、法則の表、ID、かたまりの調査
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+
+  // 反応のあるモードは種類 0 が材料（灰色）
+  const COLM = ['#8a8f9e', '#ff5a5a', '#5ac8ff', '#ffd23f', '#6ee06e', '#c77dff', '#ff9a3c', '#3fffd2'];
+  const COLF = ['#ff5a5a', '#5ac8ff', '#ffd23f', '#6ee06e', '#c77dff', '#ff9a3c', '#3fffd2', '#ff7ac8'];
+  const DENSITY = 1.5;   // 面積 1（相互作用の半径の 2 乗）あたりの粒子数
+
+  const MODES = [
+    { label: 'シンプル', energy: false, chem: false, meta: false },
+    { label: 'エネルギー', energy: true, chem: false, meta: false },
+    { label: '化学反応', energy: false, chem: true, meta: false },
+    { label: 'エネルギーと反応', energy: true, chem: true, meta: false },
+    { label: '代謝', energy: false, chem: false, meta: true },
+  ];
+  // 代謝のプリセット: 乱数で作った代謝の決まりを消してから、決まりを置く。種類 0 赤、1 青、2 黄、3 緑
+  // o = { eat: [[行, 列]], react: [[行, 列, マス]], spawn: [[種類, 生む種類, 間隔]], life: [[種類, 寿命]], A: [[行, 列, 値]] }
+  const metaSet = (o) => (R) => {
+    for (let a = 0; a < R.K; a++) { R.spawn[a] = -1; R.every[a] = 5; R.life[a] = 0; for (let b = 0; b < R.K; b++) { R.eat[a][b] = false; R.react[a][b] = -1; } }
+    for (const [a, b] of o.eat || []) R.eat[a][b] = true;
+    for (const [a, c, s] of o.react || []) R.react[a][c] = s;
+    for (const [a, s, e] of o.spawn || []) { R.spawn[a] = s; R.every[a] = e; }
+    for (const [a, l] of o.life || []) R.life[a] = l;
+    for (const [a, b, v] of o.A || []) R.A[a][b] = v;
+  };
+  const PRESETS = [
+    [
+      { label: '細胞', seed: 68, K: 5 },
+      { label: '群れ', seed: 34, K: 5 },
+      { label: '鎖', seed: 72, K: 5 },
+      { label: 'かたまり', seed: 10, K: 5 },
+    ],
+    [
+      { label: '細胞', seed: 35, K: 6 },
+      { label: '群れ', seed: 63, K: 5 },
+      { label: '鎖', seed: 90, K: 5 },
+      { label: 'かたまり', seed: 5, K: 6 },
+    ],
+    [
+      { label: '細胞', seed: 90, K: 5 },
+      { label: '群れ', seed: 72, K: 5 },
+      { label: '鎖', seed: 43, K: 6 },
+      { label: 'かたまり', seed: 94, K: 5 },
+    ],
+    [
+      { label: '細胞', seed: 50, K: 5 },
+      { label: '群れ', seed: 48, K: 5 },
+      { label: '細胞の集まり', seed: 65, K: 6 },
+      { label: '網', seed: 17, K: 5 },
+      { label: '鎖', seed: 14, K: 5 },
+      { label: 'しま模様', seed: 72, K: 5 },
+      { label: 'かたまり', seed: 57, K: 5 },
+    ],
+    [
+      // 青が緑を生み、緑が黄を生む。緑は触れた黄を赤に変え、赤は黄を消す。赤は 5 秒食べないと消える
+      { label: '食物連鎖', seed: 21, K: 4, set: metaSet({ eat: [[0, 2]], react: [[2, 3, 0]], spawn: [[1, 3, 20], [3, 2, 2]], life: [[0, 5], [3, 20], [2, 20]], A: [[0, 2, 1], [2, 0, -1], [3, 2, 0], [2, 3, -1]] }) },
+      // 青が黄を生み、黄も増える。赤は黄を消して 6 秒生きのび、8 秒ごとに赤を生む（食べないと生めない）
+      { label: '狩り', seed: 7, K: 3, set: metaSet({ eat: [[0, 2]], spawn: [[2, 2, 3], [0, 0, 8], [1, 2, 10]], life: [[0, 6], [2, 20]], A: [[0, 2, 0.5], [2, 0, -1]] }) },
+    ],
+  ];
+  const LIGHT_MODES = [['uniform', '一様'], ['random', 'ランダム'], ['spots', '移動'], ['daynight', '昼と夜']];
+  const LM = LIGHT_MODES.map((m) => m[0]);
+  const TIMERS = [0, 10, 20, 30, 60, 120, 300];          // 法則が変わる間隔（秒）
+  const LIGHTV = [0, 0.2, 0.5, 1];                        // 光の吸収の段階
+  const AVALS = [-1, -0.5, 0, 0.5, 1];                    // 引力・斥力の段階
+  // スライダーは段階の番号で持つ（ID に入れるため）
+  const Q = {
+    mu: { n: 100, v: (i) => 1.5 * Math.pow(2, i / 25), def: 50 },   // 1.5〜24、6 が 50
+    T: { n: 50, v: (i) => i * 0.001, def: 6 },
+    light: { n: 50, v: (i) => i * 0.05, def: 20 },
+  };
+
+  // ---------- state ----------
+  let mode = 0, K = 5, seed = 1, N = 3000, speed = 3, running = true, timerIdx = 0, nextChange = Infinity;
+  const qi = { mu: Q.mu.def, T: Q.T.def, light: Q.light.def };
+  let lightMode = 'spots', rules = null, S = null, pick = -1, clus = null, panelShown = true;
+  const stats = { t: 0, light: 0, heat: 0, inRate: 0, outRate: 0, nb: 0, nc: 0, swim: 0 };
+  const M = () => MODES[mode];
+  const col = (q) => (M().chem ? COLM : COLF)[q];
+  const simP = () => ({ mu: Q.mu.v(qi.mu), T: Q.T.v(qi.T), light: Q.light.v(qi.light), lightMode, energy: M().energy, chem: M().chem, meta: M().meta });
+
+  // ---------- layout and view (拡大・移動) ----------
+  const cv = $('view'), ctx = cv.getContext('2d');
+  const lcan = document.createElement('canvas'), lctx = lcan.getContext('2d');
+  let view = { x: 0, y: 0, s: 10 }, zoom = 1, cxw = 0, cyw = 0, limg = null;
+  function area(shown = panelShown) {
+    const narrow = innerWidth <= 760;
+    const w = innerWidth - (shown && !narrow ? 344 : 0), h = narrow && shown ? Math.round(innerHeight * 0.55) : innerHeight;
+    return { w: Math.max(100, w), h: Math.max(100, h) };
+  }
+  function layout() {
+    cv.width = innerWidth; cv.height = innerHeight;
+    if (!S) return;
+    const a = area(), s = Math.min(a.w / S.W, a.h / S.H) * zoom;
+    const hw = a.w / 2 / s, hh = a.h / 2 / s;
+    cxw = S.W * s <= a.w ? S.W / 2 : Math.max(hw, Math.min(S.W - hw, cxw));
+    cyw = S.H * s <= a.h ? S.H / 2 : Math.max(hh, Math.min(S.H - hh, cyw));
+    view = { s, x: a.w / 2 - cxw * s, y: a.h / 2 - cyw * s };
+  }
+  function zoomAt(px, py, f) {
+    const wx = (px - view.x) / view.s, wy = (py - view.y) / view.s;
+    zoom = Math.max(1, Math.min(12, zoom * f));
+    const a = area(), s = Math.min(a.w / S.W, a.h / S.H) * zoom;
+    cxw = wx - (px - a.w / 2) / s; cyw = wy - (py - a.h / 2) / s;
+    layout();
+  }
+  function restart() {
+    const a = area(innerWidth <= 760 || panelShown), asp = a.w / a.h, A = N / DENSITY;
+    const W = Math.max(10, Math.sqrt(A * asp)), H = Math.max(8, A / W);
+    S = Life.create({ N, cap: M().meta ? 2 * N : N, W, H, rules, seed: (Math.random() * 1e9) | 0, p: simP() });   // 代謝: 上限は最初の 2 倍
+    pick = -1; $('pick').hidden = true;
+    stats.t = 0; stats.light = 0; stats.heat = 0; stats.inRate = stats.outRate = 0;
+    nextChange = TIMERS[timerIdx] || Infinity;
+    lcan.width = S.GW; lcan.height = S.GH; limg = null;
+    zoom = 1; layout(); analyse(); hud();
+  }
+
+  // ---------- drawing: 粒子は円。結合した粒子は種類ごとに円を重ねて塗り（重なりは 1 回だけ塗る）、
+  // 低い解像度で描いて引き伸ばすことで、かたまりは境界のぼけた 1 つの薄い円に見える ----------
+  const bcan = document.createElement('canvas'), bctx = bcan.getContext('2d');
+  const bucket = { idx: null, key: null };
+  function draw() {
+    const { s, x: ox, y: oy } = view, a = area();
+    ctx.globalAlpha = 1; ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, a.w, a.h); ctx.clip();
+    ctx.fillStyle = '#090a18'; ctx.fillRect(ox, oy, S.W * s, S.H * s);
+    if (M().energy && $('show-light').checked) {
+      if (!limg) limg = lctx.createImageData(S.GW, S.GH);
+      const d = limg.data, L = S.lightGrid;
+      for (let k = 0; k < L.length; k++) { const v = Math.min(1, L[k] / 1.2); d[k * 4] = 255; d[k * 4 + 1] = 210; d[k * 4 + 2] = 90; d[k * 4 + 3] = 60 * v; }
+      lctx.putImageData(limg, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(lcan, ox, oy, S.W * s, S.H * s);
+    }
+    const { x, y, t, u, deg, bonds, N: n, W, H } = S, EN = M().energy, CH = M().chem, K2 = rules.K;
+    const x0 = -ox / s - 1, x1 = (a.w - ox) / s + 1, y0 = -oy / s - 1, y1 = (a.h - oy) / s + 1;
+    // 種類 × 明るさ（内部エネルギー 3 段階）× 結合の有無 で粒子を分ける
+    const LV = EN ? 3 : 1, LA = EN ? [0.4, 0.7, 1] : [1], NB = K2 * LV * 2;
+    if (!bucket.idx || bucket.idx.length < n) { bucket.idx = new Int32Array(n); bucket.key = new Int32Array(n); }
+    const cnt = new Int32Array(NB + 1), key = bucket.key;
+    for (let i = 0; i < n; i++) {
+      if (x[i] < x0 || x[i] > x1 || y[i] < y0 || y[i] > y1) { key[i] = -1; continue; }
+      const l = EN ? Math.min(2, (u[i] / 0.7) | 0) : 0, k = ((t[i] * LV + l) << 1) | (deg[i] ? 1 : 0);
+      key[i] = k; cnt[k + 1]++;
+    }
+    for (let k = 0; k < NB; k++) cnt[k + 1] += cnt[k];
+    const pos = cnt.slice(0, NB), idx = bucket.idx;
+    for (let i = 0; i < n; i++) if (key[i] >= 0) idx[pos[key[i]]++] = i;
+    const alphaOf = (q, l) => LA[l] * (CH && q === 0 ? 0.55 : 1);
+    // 結合した粒子: 低解像度の層に半径 0.5 の円
+    const kx = Math.max(2, 0.22 * s), bw = Math.ceil(a.w / kx) + 1, bh = Math.ceil(a.h / kx) + 1, br = 0.5 * s / kx;
+    if (bcan.width !== bw || bcan.height !== bh) { bcan.width = bw; bcan.height = bh; } else bctx.clearRect(0, 0, bw, bh);
+    for (let q = 0; q < K2; q++) for (let l = 0; l < LV; l++) {
+      const k = ((q * LV + l) << 1) | 1; if (cnt[k] === cnt[k + 1]) continue;
+      bctx.globalAlpha = 0.5 * alphaOf(q, l); bctx.fillStyle = col(q); bctx.beginPath();
+      for (let p = cnt[k]; p < cnt[k + 1]; p++) { const i = idx[p], px = (ox + x[i] * s) / kx, py = (oy + y[i] * s) / kx; bctx.moveTo(px + br, py); bctx.arc(px, py, br, 0, 2 * Math.PI); }
+      bctx.fill();
+    }
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(bcan, 0, 0, bw * kx, bh * kx);
+    if ($('show-bonds').checked) {
+      ctx.strokeStyle = 'rgba(190,195,230,0.35)'; ctx.lineWidth = Math.max(1, s * 0.06); ctx.beginPath();
+      for (let i = 0; i < n; i++) for (let q = 0; q < Life.MB; q++) {
+        const j = bonds[i * Life.MB + q]; if (j <= i) continue;
+        if (Math.abs(x[j] - x[i]) > W / 2 || Math.abs(y[j] - y[i]) > H / 2) continue;
+        ctx.moveTo(ox + x[i] * s, oy + y[i] * s); ctx.lineTo(ox + x[j] * s, oy + y[j] * s);
+      }
+      ctx.stroke();
+    }
+    // 結合していない粒子: 小さな円
+    const rc = Math.max(1.5, 0.15 * s);
+    for (let q = 0; q < K2; q++) for (let l = 0; l < LV; l++) {
+      const k = (q * LV + l) << 1; if (cnt[k] === cnt[k + 1]) continue;
+      ctx.globalAlpha = alphaOf(q, l); ctx.fillStyle = col(q); ctx.beginPath();
+      for (let p = cnt[k]; p < cnt[k + 1]; p++) { const i = idx[p], px = ox + x[i] * s, py = oy + y[i] * s; ctx.moveTo(px + rc, py); ctx.arc(px, py, rc, 0, 2 * Math.PI); }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (pick >= 0 && clus) {
+      const r = clus.root[pick], rr = Math.max(2.5, 0.22 * s); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 0; i < n; i++) if (clus.root[i] === r) { ctx.moveTo(ox + x[i] * s + rr, oy + y[i] * s); ctx.arc(ox + x[i] * s, oy + y[i] * s, rr, 0, 2 * Math.PI); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---------- analysis: clusters, energy flow ----------
+  function analyse() {
+    clus = Life.clusters(S);
+    const { N: n, vx, vy, deg } = S, cvx = new Float64Array(n), cvy = new Float64Array(n);
+    for (let i = 0; i < n; i++) { cvx[clus.root[i]] += vx[i]; cvy[clus.root[i]] += vy[i]; }
+    let nb = 0, nc = 0, swim = 0;
+    for (let i = 0; i < n; i++) {
+      nb += deg[i];
+      if (clus.root[i] === i && clus.size[i] >= 4) { nc++; if (clus.size[i] >= 5 && Math.hypot(cvx[i], cvy[i]) / clus.size[i] > 0.2) swim++; }
+    }
+    stats.nb = nb / 2; stats.nc = nc; stats.swim = swim;
+    const dt = S.time - stats.t;
+    if (dt > 0.5) {
+      const a = Math.min(1, dt / 3);
+      stats.inRate += a * ((S.flow.light - stats.light) / dt - stats.inRate);
+      stats.outRate += a * ((S.flow.heat - stats.heat) / dt - stats.outRate);
+      stats.t = S.time; stats.light = S.flow.light; stats.heat = S.flow.heat;
+    }
+    if (pick >= 0) showPick();
+  }
+  function hud() {
+    const st = running ? '<span class="state">進行中</span>' : '一時停止';
+    const tm = TIMERS[timerIdx] ? `　次の法則まで <b>${Math.max(0, nextChange - S.time).toFixed(0)}</b> 秒` : '';
+    let h = `${st}　時間 <b>${S.time.toFixed(0)}</b> 秒${tm}<br>結合 <b>${stats.nb}</b>　かたまり <b>${stats.nc}</b>　移動中 <b>${stats.swim}</b>`;
+    if (M().energy) h += `<br>光の吸収 <b>${stats.inRate.toFixed(0)}</b>/秒　放熱 <b>${stats.outRate.toFixed(0)}</b>/秒　エネルギー <b>${Life.stored(S).toFixed(0)}</b>`;
+    if (M().meta) {
+      const c = new Array(rules.K).fill(0); for (let i = 0; i < S.N; i++) c[S.t[i]]++;
+      h += `<br>粒子 <b>${S.N}</b>${S.N >= S.cap ? ' 上限' : ''}　` + c.map((v, q) => `${chip(q)}<b>${v}</b>`).join(' ');
+    }
+    $('hud').innerHTML = h;
+  }
+  const chip = (q) => `<span class="chip" style="background:${col(q)}"></span>`;
+  function showPick() {
+    if (pick >= S.N) { pick = -1; $('pick').hidden = true; return; }
+    const r = clus.root[pick], cnt = new Array(rules.K).fill(0); let n = 0, e = 0, vx = 0, vy = 0;
+    for (let i = 0; i < S.N; i++) if (clus.root[i] === r) { cnt[S.t[i]]++; n++; e += S.u[i]; vx += S.vx[i]; vy += S.vy[i]; }
+    const en = M().energy;
+    $('pick').hidden = false;
+    $('pick').innerHTML = n === 1
+      ? `${chip(S.t[pick])} 結合なし` + (en ? `　内部エネルギー <b>${S.u[pick].toFixed(2)}</b>` : '')
+      : `かたまり <b>${n}</b> 粒子<br>` + cnt.map((c, q) => (c ? `${chip(q)} ${c}` : '')).filter(Boolean).join('　') +
+        '<br>' + (en ? `内部エネルギー 平均 <b>${(e / n).toFixed(2)}</b>　` : '') + `速さ <b>${(Math.hypot(vx, vy) / n).toFixed(2)}</b>`;
+  }
+
+  // ---------- rules panel: 表はクリックで変更、右クリックで逆回り ----------
+  function grid(el, k, cell, click) {
+    el.innerHTML = ''; el.style.gridTemplateColumns = `repeat(${k + 1}, 1fr)`;
+    el.appendChild(document.createElement('div'));
+    for (let b = 0; b < k; b++) { const h = document.createElement('div'); h.className = 'h'; h.innerHTML = chip(b); el.appendChild(h); }
+    for (let a = 0; a < k; a++) {
+      const h = document.createElement('div'); h.className = 'h'; h.innerHTML = chip(a); el.appendChild(h);
+      for (let b = 0; b < k; b++) {
+        const c = document.createElement('div'), d = cell(a, b);
+        c.className = 'm' + (d.off ? ' off' : ''); c.style.background = d.bg || ''; c.innerHTML = d.html || ''; if (d.title) c.title = d.title;
+        if (!d.off) {
+          c.addEventListener('click', () => { click(a, b, 1); edited(); });
+          c.addEventListener('contextmenu', (e) => { e.preventDefault(); click(a, b, -1); edited(); });
+        }
+        el.appendChild(c);
+      }
+    }
+  }
+  const cyc = (list, v, d) => { let q = list.indexOf(v); if (q < 0) { q = list.findIndex((x) => x >= v); if (q < 0) q = list.length - 1; else if (d < 0) q++; } return list[(q + d + list.length * 2) % list.length]; };
+  function matrixColor(v) { return v > 0 ? `rgba(95,211,141,${0.15 + 0.85 * v})` : v < 0 ? `rgba(255,90,90,${0.15 + 0.85 * -v})` : '#14162c'; }
+  function buildRulesUI() {
+    const R = rules, k = R.K, mat = R.mat;
+    grid($('matrix'), k, (a, b) => ({ bg: matrixColor(R.A[a][b]), title: String(R.A[a][b]) }), (a, b, d) => { R.A[a][b] = cyc(AVALS, R.A[a][b], d); });
+    grid($('gbond'), k, (a, b) => ({ off: mat && (a === 0 || b === 0), html: R.bond[a][b] ? '<span class="dot"></span>' : '' }),
+      (a, b) => { R.bond[a][b] = R.bond[b][a] = !R.bond[a][b]; });
+    grid($('greact'), k, (a, b) => ({ html: R.react[a][b] >= 0 ? chip(R.react[a][b]) : '' }), (a, b, d) => {
+      const opts = [-1]; for (let s = 0; s < k; s++) if (s !== a) opts.push(s);
+      R.react[a][b] = cyc(opts, R.react[a][b], d);
+    });
+    grid($('gdrain'), k, (a, b) => ({ off: a === b || (mat && (a === 0 || b === 0)), html: R.drain[a][b] ? '<span class="dot"></span>' : '' }),
+      (a, b) => { R.drain[a][b] = !R.drain[a][b]; });
+    grid($('geat'), k, (a, b) => ({ off: a === b, html: R.eat[a][b] ? '<span class="dot"></span>' : '' }), (a, b) => { R.eat[a][b] = !R.eat[a][b]; });
+    // 種類ごとの性質
+    const en = M().energy, both = en && M().chem, me = M().meta;
+    let h = '<table class="props"><tr><th></th><th>結合数</th>' + (both ? '<th>化学エネルギー</th>' : '') + (en ? '<th>光の吸収率</th>' : '') +
+      (me ? '<th>生む</th><th>間隔</th><th>寿命</th>' : '') + '</tr>';
+    for (let q = 0; q < k; q++) {
+      const m0 = mat && q === 0, sp = R.spawn[q];
+      h += `<tr><td>${chip(q)}</td><td class="${m0 ? '' : 'v'}" data-f="maxdeg" data-q="${q}">${m0 ? '0' : R.maxdeg[q]}</td>` +
+        (both ? `<td class="${m0 ? '' : 'v'}" data-f="eps" data-q="${q}">${R.eps[q]}</td>` : '') +
+        (en ? `<td class="v" data-f="light" data-q="${q}">${R.light[q]}</td>` : '') +
+        (me ? `<td class="v" data-f="spawn" data-q="${q}">${sp >= 0 ? chip(sp) : 'なし'}</td>` +
+          `<td class="${sp >= 0 ? 'v' : ''}" data-f="every" data-q="${q}">${sp >= 0 ? R.every[q] + ' 秒' : ''}</td>` +
+          `<td class="v" data-f="life" data-q="${q}">${R.life[q] ? R.life[q] + ' 秒' : 'なし'}</td>` : '') + '</tr>';
+    }
+    $('props').innerHTML = h + '</table>';
+    for (const td of $('props').querySelectorAll('td.v')) {
+      const f = td.dataset.f, q = +td.dataset.q;
+      const bump = (d) => {
+        if (f === 'maxdeg') R.maxdeg[q] = cyc([1, 2, 3], R.maxdeg[q], d);
+        else if (f === 'eps') R.eps[q] = cyc([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], R.eps[q], d);
+        else if (f === 'spawn') R.spawn[q] = cyc([-1, ...Array.from({ length: k }, (_, s) => s)], R.spawn[q], d);
+        else if (f === 'every') R.every[q] = cyc(Life.EVERY, R.every[q], d);
+        else if (f === 'life') R.life[q] = cyc(Life.LIFE, R.life[q], d);
+        else R.light[q] = cyc(LIGHTV, R.light[q], d);
+        edited();
+      };
+      td.addEventListener('click', () => bump(1));
+      td.addEventListener('contextmenu', (e) => { e.preventDefault(); bump(-1); });
+    }
+    // 反応の一覧
+    const re = [];
+    for (let a = 0; a < k; a++) for (let c = 0; c < k; c++) if (R.react[a][c] >= 0) re.push(`<span class="rx">${chip(a)}+${chip(c)}→${chip(R.react[a][c])}</span>`);
+    $('react-list').innerHTML = re.length ? re.join('') : 'なし';
+  }
+  function edited() { if (S) Life.sweep(S); buildRulesUI(); showID(); markPreset(); }
+  // 法則を作り直す。keep = 粒子はそのまま（時間で法則が変わるとき）
+  function applyRules(newSeed, newK, keep, set) {
+    seed = newSeed; K = newK; rules = Life.makeRules(seed, K, M().chem, M().meta);
+    if (set) set(rules);
+    kindSlider.sync();
+    if (keep && S) { S.rules = rules; Life.sweep(S); } else restart();
+    buildRulesUI(); showID(); markPreset();
+  }
+  const nextSeed = (s) => 1 + ((s * 7919 + 104729) % 999999);
+
+  // ---------- ID: モード、種類の数、法則の番号、摩擦、温度、光、法則の変化、表の変更点を 1 つの整数にまとめる ----------
+  const EDIT_R = 21 * 64 * 11;   // 1 つの変更点の大きさ: 値 21 × 場所 64 × 項目 11
+  function diffRules(B, R) {
+    const k = R.K, out = [], e = (f, i, v) => out.push((f * 64 + i) * 21 + v);
+    for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) {
+      if (R.A[a][b] !== B.A[a][b]) e(0, a * k + b, Math.round(R.A[a][b] * 10) + 10);
+      if (b >= a && R.bond[a][b] !== B.bond[a][b]) e(1, a * k + b, +R.bond[a][b]);
+      if (R.react[a][b] !== B.react[a][b]) e(2, a * k + b, R.react[a][b] + 1);
+      if (R.drain[a][b] !== B.drain[a][b]) e(3, a * k + b, +R.drain[a][b]);
+      if (R.eat[a][b] !== B.eat[a][b]) e(7, a * k + b, +R.eat[a][b]);
+    }
+    for (let a = 0; a < k; a++) {
+      if (R.maxdeg[a] !== B.maxdeg[a]) e(4, a, R.maxdeg[a]);
+      if (R.eps[a] !== B.eps[a]) e(5, a, Math.round(R.eps[a] * 10));
+      if (R.light[a] !== B.light[a]) e(6, a, LIGHTV.indexOf(R.light[a]));
+      if (R.spawn[a] !== B.spawn[a]) e(8, a, R.spawn[a] + 1);
+      if (R.every[a] !== B.every[a]) e(9, a, Life.EVERY.indexOf(R.every[a]));
+      if (R.life[a] !== B.life[a]) e(10, a, Life.LIFE.indexOf(R.life[a]));
+    }
+    return out.slice(0, 255);
+  }
+  function applyEdit(R, code) {
+    const k = R.K, v = code % 21, i = Math.floor(code / 21) % 64, f = Math.floor(code / 21 / 64), a = Math.floor(i / k), b = i % k;
+    if (f <= 3 || f === 7) {
+      if (a >= k) return false;
+      if (f === 0) R.A[a][b] = (v - 10) / 10;
+      else if (f === 1) R.bond[a][b] = R.bond[b][a] = !!v;
+      else if (f === 2) { if (v > k) return false; R.react[a][b] = v - 1; }
+      else if (f === 3) R.drain[a][b] = !!v;
+      else R.eat[a][b] = !!v;
+      return true;
+    }
+    if (i >= k) return false;
+    if (f === 4) R.maxdeg[i] = Math.min(3, v);
+    else if (f === 5) R.eps[i] = v / 10;
+    else if (f === 6 && v <= 3) R.light[i] = LIGHTV[v];
+    else if (f === 8 && v <= k) R.spawn[i] = v - 1;
+    else if (f === 9 && v < Life.EVERY.length) R.every[i] = Life.EVERY[v];
+    else if (f === 10 && v < Life.LIFE.length) R.life[i] = Life.LIFE[v];
+    else return false;
+    return true;
+  }
+  function encodeState(st) {
+    const edits = diffRules(Life.makeRules(st.seed, st.K, MODES[st.mode].chem, MODES[st.mode].meta), st.rules);
+    let X = 0n;
+    const push = (v, r) => { X = X * BigInt(r) + BigInt(v); };
+    push(2, 10); push(st.mode, MODES.length); push(st.K - 3, 6); push(st.seed, 1000000);
+    push(st.qi.mu, Q.mu.n + 1); push(st.qi.T, Q.T.n + 1); push(st.qi.light, Q.light.n + 1); push(Math.max(0, LM.indexOf(st.lightMode)), LM.length); push(st.timerIdx, TIMERS.length);
+    for (const c of edits) push(c, EDIT_R);
+    push(edits.length, 256);
+    X = X * 100n + X % 97n;
+    return X.toString().replace(/\B(?=(\d{4})+$)/g, ' ');
+  }
+  const encodeID = () => encodeState({ mode, K, seed, qi, lightMode, timerIdx, rules });
+  function decodeID(str) {
+    const digits = String(str).replace(/\D/g, '');
+    if (digits.length < 10) return null;
+    let X = BigInt(digits);
+    const c = X % 100n; X /= 100n;
+    if (X % 97n !== c) return null;
+    const pop = (r) => { const v = Number(X % BigInt(r)); X /= BigInt(r); return v; };
+    const n = pop(256), edits = [];
+    for (let q = 0; q < n; q++) edits.unshift(pop(EDIT_R));
+    const o = { qi: {} };
+    o.timerIdx = pop(TIMERS.length); o.lightMode = LM[pop(LM.length)]; o.qi.light = pop(Q.light.n + 1); o.qi.T = pop(Q.T.n + 1); o.qi.mu = pop(Q.mu.n + 1);
+    o.seed = pop(1000000); o.K = pop(6) + 3; o.mode = pop(MODES.length);
+    if (pop(10) !== 2 || X !== 0n || o.seed < 1) return null;
+    o.rules = Life.makeRules(o.seed, o.K, MODES[o.mode].chem, MODES[o.mode].meta);
+    for (const e of edits) if (!applyEdit(o.rules, e)) return null;
+    return o;
+  }
+  function showID() { $('rid').value = encodeID(); $('rid').classList.remove('bad'); }
+  function loadID(str) {
+    const o = decodeID(str);
+    if (!o) { $('rid').classList.add('bad'); return false; }
+    mode = o.mode; timerIdx = o.timerIdx; lightMode = o.lightMode; Object.assign(qi, o.qi);
+    seed = o.seed; K = o.K; rules = o.rules;
+    setModeClass(); buildPresets(); syncParams(); kindSlider.sync(); restart(); buildRulesUI(); showID(); markPreset();
+    return true;
+  }
+  function presetState(pr, m) {
+    const st = { mode: m, K: pr.K, seed: pr.seed, qi: Object.assign({ mu: Q.mu.def, T: Q.T.def, light: Q.light.def }, pr.q || {}), lightMode: pr.lm || 'spots', timerIdx, rules: Life.makeRules(pr.seed, pr.K, MODES[m].chem, MODES[m].meta) };
+    if (pr.set) pr.set(st.rules);
+    return st;
+  }
+  function markPreset() {
+    const id = encodeID();
+    PRESETS[mode].forEach((pr, q) => { const b = $('presets').children[q]; if (b) b.classList.toggle('on', encodeState(presetState(pr, mode)) === id); });
+  }
+
+  // ---------- controls ----------
+  function buildSlider(d, slot, get, set) {
+    const wrap = document.createElement('label'); wrap.className = 'param';
+    const span = document.createElement('span'); span.textContent = d.label;
+    const out = document.createElement('output'), inp = document.createElement('input'); inp.type = 'range';
+    inp.min = d.min; inp.max = d.max; inp.step = 1;
+    const sync = () => { inp.value = get(); out.textContent = d.fmt(get()); };
+    inp.addEventListener('input', () => { set(+inp.value); out.textContent = d.fmt(get()); });
+    inp.addEventListener('change', () => d.done && d.done());
+    wrap.append(span, out, inp); $(slot).appendChild(wrap); sync();
+    return { sync };
+  }
+  let kindSlider;
+  const sliders = [];
+  function updatePlay() { $('play').textContent = running ? '一時停止' : '再開'; hud(); }
+  function setPanel(v) { panelShown = v; $('panel').hidden = !v; document.body.classList.toggle('nopanel', !v); $('show').hidden = v; layout(); }
+  function setModeClass() {
+    document.body.classList.toggle('m-energy', M().energy); document.body.classList.toggle('m-chem', M().chem);
+    document.body.classList.toggle('m-meta', M().meta); document.body.classList.toggle('m-react', M().chem || M().meta);
+    for (const b of $('modes').children) b.classList.toggle('on', +b.dataset.m === mode);
+  }
+  function loadPreset(pr) {
+    const st = presetState(pr, mode);
+    Object.assign(qi, st.qi); lightMode = st.lightMode;
+    syncParams(); applyRules(pr.seed, pr.K, false, pr.set); running = true; updatePlay();
+  }
+  function buildPresets() {
+    $('presets').innerHTML = '';
+    for (const pr of PRESETS[mode]) {
+      const b = document.createElement('button'); b.textContent = pr.label;
+      b.addEventListener('click', () => loadPreset(pr));
+      $('presets').appendChild(b);
+    }
+  }
+  function setMode(m) { mode = m; setModeClass(); buildPresets(); loadPreset(PRESETS[mode][0]); }
+  function syncParams() {
+    for (const s of sliders) s.sync();
+    for (const b of $('light-modes').children) b.classList.toggle('on', b.dataset.mode === lightMode);
+    if (S) Object.assign(S.p, simP());
+  }
+  const setQ = (k, v) => { qi[k] = v; if (S) Object.assign(S.p, simP()); showID(); markPreset(); };
+
+  function buildUI() {
+    MODES.forEach((m, q) => {
+      const b = document.createElement('button'); b.textContent = m.label; b.dataset.m = q;
+      b.addEventListener('click', () => setMode(q));
+      $('modes').appendChild(b);
+    });
+    $('new-rules').addEventListener('click', () => applyRules(1 + ((Math.random() * 999998) | 0), K));
+    $('rid').addEventListener('change', (e) => loadID(e.target.value));
+    kindSlider = buildSlider({ label: '種類の数', min: 3, max: 8, fmt: (v) => `${v} 種類`, done: () => applyRules(seed, K) }, 'kinds', () => K, (v) => { K = v; });
+    sliders.push(buildSlider({ label: '法則の変化', min: 0, max: TIMERS.length - 1, fmt: (v) => (TIMERS[v] ? `${TIMERS[v]} 秒ごと` : 'なし') }, 'p-timer',
+      () => timerIdx, (v) => { timerIdx = v; nextChange = S && TIMERS[v] ? S.time + TIMERS[v] : Infinity; showID(); markPreset(); hud(); }));
+    for (const [m, label] of LIGHT_MODES) {
+      const b = document.createElement('button'); b.textContent = label; b.dataset.mode = m;
+      b.addEventListener('click', () => { lightMode = m; syncParams(); showID(); markPreset(); });
+      $('light-modes').appendChild(b);
+    }
+    sliders.push(buildSlider({ label: '強さ', min: 0, max: Q.light.n, fmt: (i) => Q.light.v(i).toFixed(2) }, 'p-light', () => qi.light, (v) => setQ('light', v)));
+    sliders.push(buildSlider({ label: '摩擦', min: 0, max: Q.mu.n, fmt: (i) => Q.mu.v(i).toFixed(1) }, 'p-mu', () => qi.mu, (v) => setQ('mu', v)));
+    sliders.push(buildSlider({ label: '温度', min: 0, max: Q.T.n, fmt: (i) => Q.T.v(i).toFixed(3) }, 'p-T', () => qi.T, (v) => setQ('T', v)));
+    buildSlider({ label: '粒子の数', min: 5, max: 60, fmt: (v) => `${v * 100} 個`, done: restart }, 'p-N', () => N / 100, (v) => { N = v * 100; });
+    buildSlider({ label: '再生速度', min: 1, max: 8, fmt: (v) => `${v} 倍` }, 'p-speed', () => speed, (v) => { speed = v; });
+    $('play').addEventListener('click', () => { running = !running; updatePlay(); });
+    $('restart').addEventListener('click', restart);
+    $('hide').addEventListener('click', () => setPanel(false));
+    $('show').addEventListener('click', () => setPanel(true));
+    for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => {
+      for (const o of document.querySelectorAll('.tabs button')) o.classList.toggle('on', o === b);
+      $('tab-set').hidden = b.dataset.tab !== 'set'; $('tab-words').hidden = b.dataset.tab !== 'words';
+    });
+    addEventListener('resize', layout);
+    addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+      if (e.code === 'Space') { e.preventDefault(); running = !running; updatePlay(); }
+      else if (e.key === 'r' || e.key === 'R') restart();
+      else if (e.key === 'n' || e.key === 'N') $('new-rules').click();
+      else if (e.key === 'h' || e.key === 'H') setPanel(!panelShown);
+      else if (e.key === 'b' || e.key === 'B') $('show-bonds').checked = !$('show-bonds').checked;
+      else if (e.key === 'l' || e.key === 'L') $('show-light').checked = !$('show-light').checked;
+    });
+
+    // pointer: 左ドラッグでかき混ぜる、クリックで調べる、右ドラッグで移動、ホイールで拡大・縮小
+    let drag = null;
+    const world = (e) => [(e.clientX - view.x) / view.s, (e.clientY - view.y) / view.s];
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    cv.addEventListener('pointerdown', (e) => {
+      cv.setPointerCapture(e.pointerId);
+      const [wx, wy] = world(e);
+      drag = { pan: e.button === 1 || e.button === 2, x: wx, y: wy, t: performance.now(), sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, moved: false };
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 5) drag.moved = true;
+      if (drag.pan) {
+        cxw -= (e.clientX - drag.px) / view.s; cyw -= (e.clientY - drag.py) / view.s; drag.px = e.clientX; drag.py = e.clientY; layout();
+        return;
+      }
+      const [wx, wy] = world(e), t = performance.now(), dt = Math.max(1, t - drag.t) / 1000;
+      if (drag.moved) S.push = { x: wx, y: wy, vx: (wx - drag.x) / dt, vy: (wy - drag.y) / dt, r: 3 };
+      drag.x = wx; drag.y = wy; drag.t = t;
+    });
+    cv.addEventListener('pointerup', (e) => {
+      S.push = null;
+      if (drag && !drag.pan && !drag.moved) {
+        const [wx, wy] = world(e); let best = -1, bd = 0.8 * 0.8;
+        for (let i = 0; i < S.N; i++) { const d = (S.x[i] - wx) ** 2 + (S.y[i] - wy) ** 2; if (d < bd) { bd = d; best = i; } }
+        pick = best; if (pick < 0) $('pick').hidden = true; else analyse();
+      }
+      drag = null;
+    });
+  }
+
+  // 法則の変化: 決めた時間が来たら、粒子はそのままで次の法則へ
+  function checkTimer() {
+    if (!TIMERS[timerIdx] || S.time < nextChange) return;
+    nextChange = S.time + TIMERS[timerIdx];
+    applyRules(nextSeed(seed), K, true);
+  }
+
+  // ---------- main loop ----------
+  // 1 フレームの計算は 12 ms まで（重い場面でも画面と操作が止まらない）
+  let frame = 0;
+  function loop() {
+    if (running) {
+      const t0 = performance.now();
+      for (let k = 0; k < speed; k++) { Life.step(S); if (performance.now() - t0 > 12) break; }
+      checkTimer();
+    }
+    draw();
+    frame++;
+    if (frame % 20 === 0) analyse();
+    if (frame % 10 === 0) hud();
+    requestAnimationFrame(loop);
+  }
+
+  buildUI();
+  setPanel(innerWidth > 760);
+  setModeClass();
+  buildPresets();
+  loadPreset(PRESETS[mode][0]);
+  if (new URLSearchParams(location.search).has('debug')) window.__life = { get S() { return S; }, get rules() { return rules; }, applyRules, draw, analyse, restart, encodeID, decodeID, loadID, setMode, loadPreset, PRESETS, get view() { return view; }, zoomAt, edited, checkTimer };
+  requestAnimationFrame(loop);
+})();

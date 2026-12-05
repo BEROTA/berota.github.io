@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>惑星気候シミュレーター | BEROTA</title>
+<meta name="description" content="惑星の地形や大気、自転と公転を決めると、風と海流が生まれ、ケッペンの気候区分ができあがるシミュレーター。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="climate.css">
+</head>
+<body>
+<canvas id="map"></canvas>
+<canvas id="fx"></canvas>
+<div id="hud"></div>
+
+<section id="card">
+  <div class="card-head">
+    <div id="cell-title">地図をクリックで雨温図を表示</div>
+    <button id="card-hide">隠す</button>
+  </div>
+  <div id="cell-body">
+    <div id="climograph"></div>
+    <div id="cell-info"></div>
+  </div>
+</section>
+<button id="card-show" class="card-show" hidden>雨温図を表示</button>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>惑星気候シミュレーター</h1>
+  <p class="lead">惑星を決めて再生すると、気候区分ができあがります。</p>
+
+  <div class="buttons">
+    <button id="play" class="primary">再生</button>
+    <button id="reset">最初から</button>
+    <button id="hide">設定を隠す</button>
+  </div>
+  <div id="speed"></div>
+
+  <h2>表示</h2>
+  <div id="layers" class="presets"></div>
+  <label class="check"><input type="checkbox" id="annual"> 年平均</label>
+  <label class="check"><input type="checkbox" id="show-wind" checked> 風 <kbd>W</kbd></label>
+  <label class="check"><input type="checkbox" id="show-ocean"> 海流 <kbd>O</kbd></label>
+  <label class="check"><input type="checkbox" id="globe"> 地球儀 <kbd>G</kbd></label>
+  <div id="legend"></div>
+
+  <h2>プリセット</h2>
+  <div id="presets" class="presets"></div>
+
+  <h2>地形</h2>
+  <p class="note">作り直す</p>
+  <div id="terrain-kinds" class="presets"></div>
+  <p class="note">ドラッグで編集</p>
+  <div id="brushes" class="presets"></div>
+  <div id="brush-size"></div>
+
+  <h2>惑星の設定</h2>
+  <div id="params"></div>
+  <label class="check"><input type="checkbox" id="locked"> 潮汐固定</label>
+  <div id="derived" class="note"></div>
+
+  <p class="keys"><kbd>Space</kbd> 再生・一時停止　<kbd>1</kbd>〜<kbd>6</kbd> 表示　<kbd>H</kbd> 設定</p>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="terrain.js"></script>
+<script src="koppen.js"></script>
+<script src="model.js"></script>
+<script src="main.js"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

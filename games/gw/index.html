@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>重力波シミュレーター | BEROTA</title>
+<meta name="description" content="合体するブラックホールや中性子星から広がる重力波と、地球で観測される波形のシミュレーター。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="gw.css">
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="hud"></div>
+<div id="strip">
+  <canvas id="wave"></canvas>
+  <canvas id="ring"></canvas>
+</div>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>重力波シミュレーター</h1>
+  <p class="lead">合体する 2 つの天体から広がる重力波</p>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="play" class="primary">開始</button>
+      <button id="reset">最初から</button>
+      <button id="sound">音を聞く</button>
+      <button id="hide">設定を隠す</button>
+    </div>
+
+    <h2>プリセット</h2>
+    <div id="presets" class="presets"></div>
+
+    <h2>連星</h2>
+    <div id="params"></div>
+
+    <h2>表示</h2>
+    <div id="view-params"></div>
+    <label class="check"><input type="checkbox" id="show-field" checked> 時空のゆがみ <kbd>G</kbd></label>
+    <label class="check"><input type="checkbox" id="show-strip" checked> 波形と粒子の輪 <kbd>W</kbd></label>
+    <label class="check"><input type="checkbox" id="show-trail" checked> 軌跡 <kbd>T</kbd></label>
+    <p class="keys"><kbd>Space</kbd> 開始・一時停止　<kbd>R</kbd> 最初から　<kbd>S</kbd> 音　<kbd>H</kbd> 設定<br>
+    ドラッグ 回転　ホイール 拡大・縮小</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>重力波</dt><dd>時空のゆがみが光の速さで伝わる波。重い天体が速く回ると強く出る。</dd>
+      <dt>時空のゆがみ</dt><dd>公転面に沿って広がる波の h+。オレンジと青は伸び縮みの向きが逆。高さと色は誇張している。</dd>
+      <dt>ひずみ</dt><dd>長さが伸び縮みする割合。ひずみ 10⁻²¹ なら 1 km の長さが 10⁻¹⁸ m 変わる。</dd>
+      <dt>h+ と h×</dt><dd>重力波の 2 つの偏光。h+ は縦と横、h× は斜め 45° の向きに伸び縮みする。</dd>
+      <dt>見る角度</dt><dd>公転面の真上を 0°、真横を 90° とした地球の方向。真上では h+ と h× が同じ大きさ、真横では h+ だけ。</dd>
+      <dt>粒子の輪</dt><dd>宇宙に浮かべた粒子の輪が、地球に届いた重力波で変形するようす。変形は誇張している。</dd>
+      <dt>腕の伸び縮み</dt><dd>LIGO のような検出器の 4 km の腕が伸び縮みする長さ。陽子の大きさは 10⁻¹⁵ m。</dd>
+      <dt>周波数</dt><dd>重力波の周波数。公転の周波数の 2 倍。</dd>
+      <dt>チャープ</dt><dd>合体が近づくほど周波数と振幅が上がる波形。</dd>
+      <dt>リングダウン</dt><dd>合体後のブラックホールが震えて出す、決まった周波数で減衰する波。</dd>
+      <dt>重力波になった質量</dt><dd>E = mc² で重力波のエネルギーに変わった質量。</dd>
+      <dt>太陽質量</dt><dd>太陽の質量 2×10³⁰ kg を 1 とする単位。</dd>
+      <dt>Mpc</dt><dd>メガパーセク。約 326 万光年。</dd>
+      <dt>中性子星</dt><dd>3 太陽質量より軽い天体は半径 12 km の中性子星として扱う。中性子星どうしは接触した時点で波が止まる。</dd>
+      <dt>音を聞く</dt><dd>地球に届く波形を、本物の周波数のまま音にしたもの。20 Hz から、長いときは合体前の 8 秒間。</dd>
+      <dt>GW150914</dt><dd>2015 年に LIGO が初めて観測した重力波。36 と 29 太陽質量のブラックホールの合体。</dd>
+      <dt>GW170817</dt><dd>2017 年に観測された中性子星どうしの合体。光でも観測された。</dd>
+      <dt>計算の方法</dt><dd>合体前はポストニュートン近似の最低次。合体後はブラックホールのリングダウンの式。その間はなめらかにつないでいる。</dd>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="wave.js"></script>
+<script src="main.js"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

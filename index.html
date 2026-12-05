@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEROTA</title>
+<meta name="description" content="BEROTA のページ。自己紹介と、ブラウザで遊べるゲーム。">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <img class="emblem" src="favicon.svg" alt="" width="96" height="96">
+  <h1>BEROTA</h1>
+  <nav>
+    <a href="#about">自己紹介</a>
+    <a href="#play">ゲーム</a>
+    <a href="#links">リンク</a>
+  </nav>
+</header>
+
+<main>
+  <section id="about" class="panel">
+    <h2>自己紹介</h2>
+    <p>BEROTAです。Minecraftとかをやってます。物理とか数学が好きです。</p>
+  </section>
+
+  <section id="play" class="panel">
+    <h2>ゲーム</h2>
+    <p>ブラウザでそのまま遊べます。</p>
+    <div class="games">
+      <!-- ゲーム1本 = games/<名前>/index.html。カードはこの形で追加:
+      <a class="game" href="games/<名前>/">
+        <div class="thumb"><img src="games/<名前>/thumb.png" alt=""></div>
+        <h3>ゲーム名</h3>
+        <p>一言説明</p>
+      </a>
+      -->
+      <a class="game" href="games/planets/">
+        <div class="thumb"><img src="games/planets/thumb.svg" alt=""></div>
+        <h3>惑星形成シミュレーター</h3>
+        <p>恒星のまわりの粒子がぶつかって合体し、惑星に育っていきます。</p>
+      </a>
+      <a class="game" href="games/sm/">
+        <div class="thumb"><img src="games/sm/thumb.svg" alt=""></div>
+        <h3>素粒子標準模型シミュレーター</h3>
+        <p>何もない空間に素粒子を置くと、崩壊したりぶつかり合ったりします。起きた反応はファインマン図で見られます。</p>
+      </a>
+      <a class="game" href="games/climate/">
+        <div class="thumb"><img src="games/climate/thumb.svg" alt=""></div>
+        <h3>惑星気候シミュレーター</h3>
+        <p>地形や大気、自転と公転を決めて放置すると、気流と海流が生まれ、ケッペンの気候区分ができあがります。</p>
+      </a>
+      <a class="game" href="games/life/">
+        <div class="thumb"><img src="games/life/thumb.svg" alt=""></div>
+        <h3>Particle Life 人工生命シミュレーター</h3>
+        <p>粒子どうしが引き合ったり反発したりして、細胞や群れや鎖ができていきます。</p>
+      </a>
+      <a class="game" href="games/gw/">
+        <div class="thumb"><img src="games/gw/thumb.svg" alt=""></div>
+        <h3>重力波シミュレーター</h3>
+        <p>合体するブラックホールから重力波が広がります。地球に届く波形を見たり、音で聞いたりできます。</p>
+      </a>
+    </div>
+  </section>
+
+  <section id="links" class="panel">
+    <h2>リンク</h2>
+    <ul class="links">
+      <li>X(Twitter) <a href="https://x.com/bero3342" target="_blank" rel="noopener">@bero3342</a></li>
+      <li>Discord @berota</li>
+      <li>グラブル 7935824</li>
+    </ul>
+  </section>
+</main>
+
+<footer>&copy; BEROTA</footer>
+</body>
+</html>
