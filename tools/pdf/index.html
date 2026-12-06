@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- the page may load its own files only; PDFs and images never leave the browser -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PDF 編集 | BEROTA</title>
+<meta name="description" content="PDF の結合、分割、ページの並べ替え・回転・削除、文字や画像の書き込み、ページ番号、透かし。ファイルはこの端末の中だけで処理します。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="pdf.css?v=4">
+</head>
+<body>
+<main class="tool">
+  <a class="back" href="../../#tools">← BEROTA</a>
+  <h1>PDF 編集</h1>
+  <p class="lead">ファイルはこの端末の中だけで処理します。</p>
+
+  <div class="bar" id="bar">
+    <div class="group">
+      <label class="btn primary">開く<input id="file" type="file" accept="application/pdf,.pdf,image/*" multiple hidden></label>
+      <button id="blank">白紙</button>
+    </div>
+    <div class="group">
+      <button id="selAll">全選択</button>
+      <button id="selNone">選択解除</button>
+    </div>
+    <div class="group">
+      <button id="rotL" title="左に回転">↺</button>
+      <button id="rotR" title="右に回転">↻</button>
+      <button id="dup">複製</button>
+      <button id="del">削除</button>
+      <button id="edit">書き込み</button>
+    </div>
+    <div class="group">
+      <button id="undo">戻す</button>
+      <button id="redo">やり直す</button>
+    </div>
+    <div class="group save">
+      <button id="saveAll" class="primary">PDF で保存</button>
+      <button id="saveSel">選択ページを保存</button>
+      <button id="saveSplit">1 ページずつ</button>
+      <button id="savePng">PNG</button>
+    </div>
+    <p class="status" id="status"></p>
+  </div>
+
+  <div id="drop" class="drop">
+    <div class="empty" id="empty">PDF や画像をここにドロップ<br>または「開く」</div>
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <div class="opts">
+    <details>
+      <summary>ページ番号</summary>
+      <div class="form">
+        <label class="check"><input type="checkbox" id="pnOn"> 付ける</label>
+        <label>位置<select id="pnPos">
+          <option value="bc">下中央</option><option value="br">下右</option><option value="bl">下左</option>
+          <option value="tc">上中央</option><option value="tr">上右</option><option value="tl">上左</option>
+        </select></label>
+        <label>形式<select id="pnFmt">
+          <option value="n">1</option><option value="nN">1 / 10</option><option value="dash">- 1 -</option><option value="p">p. 1</option>
+        </select></label>
+        <label>最初の番号<input id="pnStart" type="number" value="1" min="0" step="1"></label>
+        <label>大きさ<input id="pnSize" type="number" value="11" min="4" max="72" step="1"></label>
+        <label class="check"><input type="checkbox" id="pnSkip"> 1 ページ目に付けない</label>
+      </div>
+    </details>
+    <details>
+      <summary>透かし</summary>
+      <div class="form">
+        <label class="check"><input type="checkbox" id="wmOn"> 付ける</label>
+        <label class="wide">文字<input id="wmText" type="text" value="SAMPLE"></label>
+        <label>大きさ<input id="wmSize" type="number" value="60" min="8" max="300" step="1"></label>
+        <label>濃さ<input id="wmOp" type="range" min="0.05" max="1" step="0.05" value="0.2"></label>
+        <label>角度<input id="wmAng" type="number" value="45" min="-90" max="90" step="5"></label>
+        <label>色<input id="wmCol" type="color" value="#d03030"></label>
+      </div>
+    </details>
+    <details>
+      <summary>文書の情報</summary>
+      <div class="form">
+        <label class="wide">タイトル<input id="mTitle" type="text"></label>
+        <label class="wide">作成者<input id="mAuthor" type="text"></label>
+        <label class="wide">件名<input id="mSubject" type="text"></label>
+        <label class="wide">キーワード<input id="mKeys" type="text"></label>
+        <button id="mClear">全部消す</button>
+      </div>
+    </details>
+    <details>
+      <summary>保存の設定</summary>
+      <div class="form">
+        <label class="check"><input type="checkbox" id="rasterOn"> 画像にして軽くする</label>
+        <label>解像度<select id="rasterDpi">
+          <option value="72">72 dpi</option><option value="100">100 dpi</option><option value="150" selected>150 dpi</option><option value="200">200 dpi</option><option value="300">300 dpi</option>
+        </select></label>
+        <label>JPEG 品質<input id="rasterQ" type="range" min="0.3" max="0.95" step="0.05" value="0.75"></label>
+        <label>PNG の解像度<select id="pngDpi">
+          <option value="72">72 dpi</option><option value="150" selected>150 dpi</option><option value="300">300 dpi</option>
+        </select></label>
+      </div>
+    </details>
+    <details>
+      <summary>使い方</summary>
+      <dl class="words">
+        <dt>開く</dt><dd>PDF と画像（JPEG、PNG など）を何個でも追加。画像は A4 の 1 ページに変換。ドロップでも追加。</dd>
+        <dt>選択</dt><dd>ページを押して選ぶ。Shift で範囲、Ctrl で追加。スマホは押すたびに切りかえ。</dd>
+        <dt>並べ替え</dt><dd>ページをドラッグ。スマホは右上の ⠿ をドラッグ。選んだページはまとめて移動。</dd>
+        <dt>白紙</dt><dd>選んだページの後ろに、同じ大きさの白紙を追加。</dd>
+        <dt>書き込み</dt><dd>文字、画像、四角をページの上に配置。ページのダブルクリックでも開く。</dd>
+        <dt>白塗り</dt><dd>白い四角で元の文字を見えなくする。下の文字はファイルに残り、コピーや検索で読める。消すときは「画像にして軽くする」を付けて保存。</dd>
+        <dt>文字の書き方</dt><dd>英数字だけの文字は PDF の文字として書き込み、選択や検索ができる。日本語を含む文字は 300 dpi の画像として書き込む。</dd>
+        <dt>保存</dt><dd>「PDF で保存」は全ページ、「選択ページを保存」は選んだページだけ。「1 ページずつ」は 1 ページ 1 ファイルの ZIP。「PNG」は選んだページ（なければ全ページ）の画像。</dd>
+        <dt>画像にして軽くする</dt><dd>全ページを JPEG 画像に置きかえて小さくする。文字は選択や検索ができなくなる。</dd>
+        <dt>開けない PDF</dt><dd>パスワードやコピー禁止の設定がある PDF。</dd>
+        <dt>しくみ</dt><dd>読み込みと書き出しはすべてこのブラウザの中。ページはファイルを外へ送る通信を許可しない設定（Content Security Policy）。</dd>
+        <dt>ライブラリ</dt><dd><a href="vendor/LICENSE-pdf-lib.md">pdf-lib</a>（MIT、<a href="vendor/LICENSE-pdf-lib-bundled.txt">同梱物</a>）と <a href="vendor/pdfjs/LICENSE">pdf.js</a>（Apache-2.0、<a href="vendor/pdfjs/cmaps/LICENSE">CMap</a>、<a href="vendor/pdfjs/wasm/LICENSE_OPENJPEG">OpenJPEG</a>、<a href="vendor/pdfjs/wasm/LICENSE_JBIG2">JBIG2</a>、<a href="vendor/pdfjs/wasm/LICENSE_QCMS">qcms</a>、<a href="vendor/pdfjs/iccs/LICENSE">ICC</a>）。</dd>
+      </dl>
+    </details>
+  </div>
+</main>
+
+<div id="editor" class="editor" hidden>
+  <div class="ebar">
+    <button id="eClose">← 一覧</button>
+    <button id="ePrev" title="前のページ">◀</button><output id="ePage">1 / 1</output><button id="eNext" title="次のページ">▶</button>
+    <span class="sep"></span>
+    <button class="tool on" data-tool="move">選択</button>
+    <button class="tool" data-tool="text">文字</button>
+    <button class="tool" data-tool="image">画像</button>
+    <button class="tool" data-tool="rect">四角</button>
+    <button class="tool" data-tool="white">白塗り</button>
+    <button id="eDel">消す</button>
+  </div>
+  <div class="ebody">
+    <div class="stage" id="stage"><div class="sheet" id="sheet"><canvas id="eCanvas"></canvas><div class="items" id="items"></div></div></div>
+    <div class="props" id="props">
+      <p class="hint" id="hint">ページを押して配置</p>
+      <div id="pText" hidden>
+        <label class="wide">文字<textarea id="tText" rows="3"></textarea></label>
+        <label>大きさ<input id="tSize" type="number" min="4" max="200" step="1"></label>
+        <label>色<input id="tColor" type="color"></label>
+      </div>
+      <div id="pRect" hidden>
+        <label class="check"><input type="checkbox" id="rFillOn"> 塗る</label>
+        <label>塗りの色<input id="rFill" type="color"></label>
+        <label class="check"><input type="checkbox" id="rLineOn"> 枠</label>
+        <label>枠の色<input id="rLine" type="color"></label>
+        <label>枠の太さ<input id="rLw" type="number" min="0.5" max="20" step="0.5"></label>
+      </div>
+      <div id="pOp" hidden>
+        <label>濃さ<input id="iOp" type="range" min="0.05" max="1" step="0.05"></label>
+      </div>
+    </div>
+  </div>
+  <input id="imgFile" type="file" accept="image/*" hidden>
+</div>
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script type="module" src="app.js?v=4"></script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文字数カウント | BEROTA</title>
+<meta name="description" content="文字数、空白と改行を除いた文字数、英単語の数、行数、段落数を数えるツール。文章はこの端末の中だけで処理します。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css">
+<style>
+  main { max-width: 860px; padding-top: 20px; }
+  .back { color: var(--green); text-decoration: none; }
+  .back:hover { text-decoration: underline; }
+  .tool h1 { margin: 8px 0 4px; font-size: 32px; letter-spacing: 0.04em; text-shadow: 3px 3px 0 var(--gold-dark), 5px 5px 0 var(--edge); }
+  .tool .lead { margin: 0 0 16px; color: var(--muted); }
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 46vh;
+    padding: 12px;
+    font: 16px/1.7 system-ui, sans-serif;
+    color: var(--text);
+    resize: vertical;
+    background: var(--edge);
+    border: 3px solid var(--edge);
+    box-shadow: inset 0 0 0 2px var(--hi);
+  }
+  textarea:focus { outline: 2px solid var(--gold); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .stat { padding: 6px 10px; background: var(--card); border: 3px solid var(--edge); box-shadow: 3px 3px 0 var(--edge); }
+  .stat span { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .stat b { display: block; font-size: 26px; font-weight: normal; line-height: 1.3; color: var(--gold); }
+  .stat.main b { color: var(--green); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .row .sel { color: var(--muted); font-size: 14px; }
+  button {
+    padding: 4px 14px;
+    font: inherit;
+    font-size: 15px;
+    color: var(--text);
+    cursor: pointer;
+    background: var(--panel);
+    border: 3px solid var(--edge);
+    box-shadow: inset 2px 2px 0 var(--hi), 3px 3px 0 var(--edge);
+  }
+  button:hover { background: var(--hi); }
+  details { margin-top: 18px; color: var(--muted); }
+  summary { cursor: pointer; color: var(--text); }
+  dl { margin: 8px 0 0; font-size: 14px; line-height: 1.7; }
+  dt { color: var(--gold); }
+  dd { margin: 0 0 6px 1em; }
+  @media (max-width: 600px) { textarea { min-height: 34vh; } .stat b { font-size: 22px; } .stat span { font-size: 12px; } }
+</style>
+</head>
+<body>
+<main class="tool">
+  <a class="back" href="../../#tools">← BEROTA</a>
+  <h1>文字数カウント</h1>
+  <p class="lead">文章を入れると、すぐに数えます。</p>
+
+  <textarea id="text" spellcheck="false" placeholder="ここに文章を入力、または貼り付け" aria-label="文章"></textarea>
+
+  <div class="stats">
+    <div class="stat main"><span>文字数</span><b id="nAll">0</b></div>
+    <div class="stat"><span>空白・改行なし</span><b id="nNoSp">0</b></div>
+    <div class="stat"><span>英単語</span><b id="nWord">0</b></div>
+    <div class="stat"><span>行</span><b id="nLine">0</b></div>
+    <div class="stat"><span>段落</span><b id="nPara">0</b></div>
+  </div>
+
+  <div class="row">
+    <button id="clear">消す</button>
+    <span class="sel" id="sel"></span>
+  </div>
+
+  <details>
+    <summary>数え方</summary>
+    <dl>
+      <dt>文字数</dt><dd>空白と改行を含むすべての文字。絵文字や「が」のような結合文字も見た目の 1 文字を 1 と数える。</dd>
+      <dt>空白・改行なし</dt><dd>半角と全角のスペース、タブ、改行を除いた文字数。</dd>
+      <dt>英単語</dt><dd>ラテン文字と数字のまとまりを 1 語と数える。don't や well-known も 1 語。Word と同じく数字も 1 語。</dd>
+      <dt>行</dt><dd>改行で区切った行の数。空の行も含む。</dd>
+      <dt>段落</dt><dd>空の行で区切ったまとまりの数。</dd>
+      <dt>選択中</dt><dd>文章の一部を選ぶと、その部分の文字数と英単語の数。</dd>
+      <dt>保存</dt><dd>文章はこのブラウザの中にだけ保存し、次に開いたときに戻る。「消す」で削除。</dd>
+    </dl>
+  </details>
+</main>
+<script src="count.js"></script>
+</body>
+</html>

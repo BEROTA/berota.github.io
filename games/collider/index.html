@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加速器シミュレーター | BEROTA</title>
+<meta name="description" content="粒子とエネルギーを選んで衝突させ、生まれる粒子を 3D で見る加速器のシミュレーター。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="collider.css?v=3">
+</head>
+<body>
+<main id="main">
+  <div id="hud"></div>
+  <div class="box" id="viewBox">
+    <canvas id="view"></canvas>
+    <div id="legend"></div>
+  </div>
+  <div id="bottom">
+    <div class="box" id="sigBox">
+      <div class="boxbar"><span>断面積 σ</span><span class="hint">押して √s を選ぶ</span></div>
+      <canvas id="sig"></canvas>
+    </div>
+    <div class="box" id="histBox">
+      <div class="boxbar"><button data-h="nch" class="on">荷電粒子数</button><button data-h="mass">質量</button><button data-h="pt">pT</button></div>
+      <canvas id="hist"></canvas>
+    </div>
+    <div class="box" id="tabBox">
+      <div class="boxbar"><span>過程と粒子</span></div>
+      <div id="table"></div>
+    </div>
+  </div>
+</main>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>加速器シミュレーター</h1>
+  <p class="lead">粒子をぶつけて生まれる粒子を見る</p>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="one" class="primary">1 事象</button>
+      <button id="run">連続</button>
+      <button id="many">1000 事象</button>
+      <button id="clear">消す</button>
+    </div>
+    <div class="buttons row2 hist"><span>履歴</span><button id="prev" title="前の事象">◀</button><output id="histPos">0/0</output><button id="next" title="次の事象">▶</button></div>
+
+    <h2>ビーム</h2>
+    <div id="beams" class="presets"></div>
+
+    <h2>重心エネルギー</h2>
+    <div class="param"><span>√s</span><output id="rsOut"></output><input id="rs" type="range" min="0" max="1000" step="1"></div>
+
+    <h2>プリセット</h2>
+    <div id="presets" class="presets"></div>
+
+    <h2>過程</h2>
+    <div id="procs" class="procs"></div>
+
+    <h2>表示</h2>
+    <label class="check"><input type="checkbox" id="bfield" checked>磁場</label>
+    <label class="check"><input type="checkbox" id="neutral" checked>中性粒子</label>
+    <label class="check"><input type="checkbox" id="spin">自動回転</label>
+    <div class="buttons row2"><button id="hide">設定を隠す</button><button id="reset">視点を戻す</button></div>
+    <p class="keys">ドラッグ 回転　ホイール 拡大<br>
+    <kbd>Space</kbd> 1 事象　<kbd>C</kbd> 連続・一時停止<br><kbd>←</kbd><kbd>→</kbd> 履歴　<kbd>R</kbd> 視点　<kbd>H</kbd> 設定</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>重心エネルギー √s</dt><dd>2 つの粒子の衝突に使えるエネルギーの合計。新しい粒子の質量はこれを超えられない。</dd>
+      <dt>GeV と TeV</dt><dd>エネルギーの単位。1 GeV は陽子の質量とほぼ同じ。1 TeV = 1000 GeV。</dd>
+      <dt>断面積 σ</dt><dd>その反応の起こりやすさ。面積の単位で表す。大きいほど起こりやすい。</dd>
+      <dt>mb nb pb fb</dt><dd>断面積の単位。1 mb = 1000 μb = 10⁶ nb = 10⁹ pb = 10¹² fb。陽子どうしの衝突全体は約 80 mb、ヒッグス粒子は約 50 pb。</dd>
+      <dt>事象</dt><dd>1 回の衝突と、そこから生まれた粒子の全体。</dd>
+      <dt>自動</dt><dd>断面積の比で過程を選ぶ。実際の加速器と同じ割合になる。過程を押すとその過程だけを起こす。</dd>
+      <dt>レア事象</dt><dd>W、Z、ヒッグス粒子、トップクォークのどれかができる過程だけを起こす。間の衝突は数えるだけで表示しない。衝突の数は、レア事象 1 回までに実際に起きる衝突の数。</dd>
+      <dt>履歴</dt><dd>表示した最後の 10 事象。◀ ▶ で前の事象を表示。</dd>
+      <dt>パートン</dt><dd>陽子の中のクォークとグルーオン。陽子の衝突では、パートンどうしがぶつかる。</dd>
+      <dt>パートン分布関数</dt><dd>陽子のエネルギーの何割をどのパートンが持つかの分布。ここでは 1 つの式を断面積の測定値に合わせて使用。</dd>
+      <dt>クォーク</dt><dd>u d s c b t の 6 種類。単独では取り出せず、必ずハドロンになる。</dd>
+      <dt>グルーオン g</dt><dd>クォークどうしを結ぶ強い力の粒子。</dd>
+      <dt>ハドロン</dt><dd>クォークでできた粒子。π K p n など。</dd>
+      <dt>ハドロン化</dt><dd>飛び出したクォークの間に張った弦（ストリング）が切れて、ハドロンが次々にできる現象。</dd>
+      <dt>パートンシャワー</dt><dd>クォークやグルーオンがグルーオンを次々に放出する現象。ジェットの中身になる。</dd>
+      <dt>ジェット</dt><dd>1 つのクォークやグルーオンから生まれた、同じ向きにそろった粒子の束。</dd>
+      <dt>ビームの残り</dt><dd>パートンが抜けたあとの陽子の残り。ビームの向きに飛ぶ。</dd>
+      <dt>多重散乱</dt><dd>1 回の陽子衝突の中で、別のパートンどうしも同時にぶつかること。エネルギーが高いほど増える。</dd>
+      <dt>非弾性</dt><dd>陽子が壊れて新しい粒子ができる衝突の全体。</dd>
+      <dt>回折</dt><dd>片方か両方の陽子が少しだけ壊れ、粒子がビームの近くにだけ出る衝突。</dd>
+      <dt>共鳴</dt><dd>衝突のエネルギーが粒子の質量に一致したとき、その粒子が直接でき、断面積が鋭く高くなる。φ J/ψ Υ Z など。</dd>
+      <dt>J/ψ と Υ</dt><dd>c と c̄、b と b̄ が組んだ粒子。σ のグラフの細いとがり。</dd>
+      <dt>Υ(4S)</dt><dd>B 中間子の対に崩壊する共鳴。Belle II の運転エネルギー。</dd>
+      <dt>Z ボソン</dt><dd>弱い力の中性の粒子。質量 91.19 GeV。LEP1 はこの質量で運転。</dd>
+      <dt>W ボソン</dt><dd>弱い力の電荷をもつ粒子。質量 80.4 GeV。崩壊でニュートリノを出す。</dd>
+      <dt>ヒッグス粒子 H</dt><dd>質量 125 GeV。主に b b̄ に崩壊。電子と陽電子では Z と一緒に、陽子ではグルーオンの融合でできる。</dd>
+      <dt>トップクォーク t</dt><dd>最も重いクォーク。質量 172.5 GeV。すぐに b と W に崩壊。</dd>
+      <dt>τ</dt><dd>電子の重い仲間。すぐに崩壊し、ニュートリノを出す。</dd>
+      <dt>ν</dt><dd>ニュートリノ。ほぼ何とも反応せず、見えない。点線で表示。</dd>
+      <dt>中性カレントと荷電カレント</dt><dd>電子と陽子の衝突で、光子や Z を交換するのが中性カレント（電子が残る）、W を交換するのが荷電カレント（ニュートリノになる）。</dd>
+      <dt>Q²</dt><dd>電子と陽子の衝突で交換した運動量の大きさ。大きいほど陽子の中を細かく見る。ここでは Q² &gt; 100 GeV²。</dd>
+      <dt>横運動量 pT</dt><dd>ビームと直角な向きの運動量。</dd>
+      <dt>擬ラピディティ η</dt><dd>ビームからの角度を表す量。0 がビームと直角、大きいほどビームに近い。</dd>
+      <dt>不変質量</dt><dd>粒子の組のエネルギーと運動量から計算する質量。崩壊した粒子の質量と一致する。</dd>
+      <dt>荷電粒子数</dt><dd>電荷をもつ粒子の数。磁場で曲がる線の数。</dd>
+      <dt>線の長さ</dt><dd>運動量の対数。中心はビームの衝突点。左右の線がビーム。</dd>
+      <dt>磁場</dt><dd>ビームの向きの磁場。電荷をもつ粒子は円を描いて曲がり、運動量が小さいほど強く曲がる。</dd>
+      <dt>ℓ</dt><dd>電子とミュー粒子。W→ℓν と Z→ℓℓ はこの 2 種類の合計。</dd>
+      <dt>省いたもの</dt><dd>電子ビームが衝突前に出す光子（ISR）、W と Z 以外の崩壊の向きのそろい（スピン相関）、検出器。</dd>
+      <dt>角度の制限</dt><dd>同じレプトン対と光子対は、ビームに近い向きを除いた断面積（|cos θ| &lt; 0.9）。</dd>
+      <dt>ジェット対 jj</dt><dd>陽子の衝突でジェットが pT &gt; 20 GeV で 2 本以上出る過程。</dd>
+      <dt>計算の方法</dt><dd>断面積は主な過程を式で計算し、トップ・W・Z・ヒッグスは測定値に合わせて補正。事象は、硬い衝突、崩壊、パートンシャワー、弦のハドロン化、ビームの残りと多重散乱の順に作る。どの事象もエネルギーと運動量の合計が衝突前と一致。検出器はなく、すべての粒子をそのまま表示。</dd>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="physics.js"></script>
+<script src="event.js"></script>
+<script src="gen.js"></script>
+<script src="main.js?v=3"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

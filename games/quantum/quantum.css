@@ -239,6 +239,22 @@ body.nopanel #main { right: 0; }
 
 .buttons.row2 { margin-top: 8px; }
 
+.formula {
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  font: 16px ui-monospace, Consolas, monospace;
+  color: var(--text);
+  background: var(--edge);
+  border: 3px solid var(--edge);
+  box-shadow: inset 2px 2px 0 #000, 0 0 0 1px var(--hi);
+}
+.formula:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.presets.algo { margin-top: 8px; }
+.c2q-info { margin: 8px 0 0; min-height: 1.6em; font-size: 13px; line-height: 1.6; color: var(--gold); }
+.c2q-info.err { color: #ff8a7a; }
+#hud code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text); }
+
 .qcount { display: flex; align-items: center; gap: 10px; }
 .qcount button { width: 34px; padding: 2px 0; }
 .qcount output { min-width: 20px; text-align: center; font-size: 16px; color: var(--gold); }

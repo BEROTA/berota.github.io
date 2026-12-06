@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="quantum.css">
+<link rel="stylesheet" href="quantum.css?v=2">
 </head>
 <body>
 <main id="main">
@@ -55,6 +55,11 @@
     <div id="pre-classic" class="presets"></div>
     <h2>量子回路</h2>
     <div id="pre-quantum" class="presets"></div>
+    <h2>古典→量子</h2>
+    <input id="c2qf" class="formula" type="text" value="(a|b) &amp; ~c" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="式">
+    <div id="c2q-f" class="presets"></div>
+    <div id="c2q-a" class="presets algo"></div>
+    <p id="c2q-info" class="c2q-info"></p>
 
     <h2>表示</h2>
     <div id="view-params"></div>
@@ -89,12 +94,24 @@
       <dt>古典回路</dt><dd>X、CNOT、トフォリだけの量子回路は古典の論理回路と同じ。答えは 0 で用意した線に書き、入力は消さない（可逆計算）。</dd>
       <dt>真理値表</dt><dd>古典回路の入力をすべて試した表。行を押すと入力が変わる。</dd>
       <dt>量子並列</dt><dd>重ね合わせを入力にして、すべての入力を一度に計算すること。測ると答えは 1 つだけ出る。</dd>
-      <dt>ドイチュ・ジョザ</dt><dd>関数が定値（いつも同じ答え）か均衡（0 と 1 が半々）かを 1 回で判定するアルゴリズム。</dd>
+      <dt>ドイチュ・ジョザ</dt><dd>関数が定値か均衡かを 1 回で判定するアルゴリズム。</dd>
+      <dt>定値と均衡</dt><dd>定値は答えがいつも同じ関数。均衡は 0 と 1 がちょうど半々の関数。</dd>
       <dt>ベルンシュタイン・ヴァジラニ</dt><dd>関数に隠したビット列を 1 回で読み出すアルゴリズム。</dd>
       <dt>グローバー探索</dt><dd>目印の組み合わせの振幅を、符号の反転と平均での折り返しで育てる探索。3 量子ビットなら 2 周で 94.5%。</dd>
       <dt>テレポーテーション</dt><dd>もつれと 2 ビットの測定結果で、量子状態を別の量子ビットへ移す方法。</dd>
       <dt>超高密度符号</dt><dd>もつれを使い、1 つの量子ビットで 2 ビットを伝える方法。</dd>
       <dt>量子フーリエ変換</dt><dd>振幅を周波数に分ける変換。素因数分解のショアのアルゴリズムの中心。</dd>
+      <dt>古典→量子</dt><dd>論理式を量子回路に直すこと。AND と OR は ● を並べた X、XOR は CNOT、NOT は X になる。</dd>
+      <dt>式</dt><dd>&amp; が AND、| が OR、~ が NOT、^ が XOR。a〜d が入力、f が出力の線。</dd>
+      <dt>可逆計算</dt><dd>入力を消さずに、答えを 0 の線に足す計算。逆順にたどると元に戻る。</dd>
+      <dt>補助ビット</dt><dd>式の途中の答えを置く線。英語で ancilla、線の名前は anc。0 で始まり 0 に戻る。</dd>
+      <dt>uncompute</dt><dd>補助ビットを作った手順を逆順にかけて 0 に戻すこと。ベネットの方法。残すと補助ビットが入力ともつれ、グローバーの干渉が消える。</dd>
+      <dt>位相オラクル</dt><dd>f = 1 の入力の振幅だけ符号を反転する回路。グローバーは ● を並べた Z、ドイチュ・ジョザは |1⟩ と H で用意した f の線で作る。</dd>
+      <dt>多数決</dt><dd>3 つのうち 2 つ以上が 1 なら 1。</dd>
+      <dt>パリティ</dt><dd>1 の個数が奇数なら 1。</dd>
+      <dt>SAT</dt><dd>論理式を 1 にする入力を探す問題。ここでは OR を AND でつないだ式。</dd>
+      <dt>列</dt><dd>同時にかけるゲートの組。回路の上の番号。</dd>
+      <dt>古典 … 回 → 量子 … 回</dt><dd>f を呼ぶ回数。古典は最悪の場合に答えが決まる回数、量子はオラクルの回数。成功は測って答えが出る確率。</dd>
       <dt>計算の方法</dt><dd>2ⁿ 個の複素数（状態ベクトル）を直接計算。ステップの途中の絵は、ゲートの回転を少しずつかけたもの。</dd>
     </dl>
   </div>
@@ -102,8 +119,9 @@
 <button id="show" class="show-panel" hidden>設定</button>
 
 <script src="qsim.js"></script>
-<script src="presets.js"></script>
-<script src="main.js"></script>
+<script src="presets.js?v=2"></script>
+<script src="c2q.js?v=2"></script>
+<script src="main.js?v=2"></script>
 <script src="../hud.js"></script>
 </body>
 </html>

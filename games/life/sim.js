@@ -114,13 +114,14 @@
       s.a += (S.rnd() - 0.5) * 0.02;
       s.x = (s.x + Math.cos(s.a) * s.s * p.dt + W) % W; s.y = (s.y + Math.sin(s.a) * s.s * p.dt + H) % H;
     }
-    for (const s of list) { const sig = base * (s.k || 0.22); s.inv = 1 / (2 * sig * sig); }
+    // 明るい場所は縁の幅 0.6 の円。半径は √2σ（ガウス分布 σ と同じ全光量）
+    for (const s of list) s.R = Math.SQRT2 * base * (s.k || 0.22);
     for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
       let v = 0.08;
       for (const s of list) {
         let dx = Math.abs(gx + 0.5 - s.x), dy = Math.abs(gy + 0.5 - s.y);
         if (dx > W / 2) dx = W - dx; if (dy > H / 2) dy = H - dy;
-        v += Math.exp(-(dx * dx + dy * dy) * s.inv);
+        v += 1 / (1 + Math.exp((Math.sqrt(dx * dx + dy * dy) - s.R) / 0.6));
       }
       L[gy * GW + gx] = I0 * Math.min(1.2, v);
     }

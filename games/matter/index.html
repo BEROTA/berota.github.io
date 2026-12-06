@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>粒子と物質シミュレーター | BEROTA</title>
+<meta name="description" content="電子・光子・ミュー粒子・陽子・中性子などを物質に当て、電離、シャワー、核反応を飛跡で見るモンテカルロシミュレーター。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="matter.css?v=3">
+</head>
+<body>
+<main id="main">
+  <div id="viewBox">
+    <canvas id="view"></canvas>
+    <div id="hud"></div>
+    <div id="legend"></div>
+    <div id="progress" hidden></div>
+  </div>
+  <div id="plots">
+    <div class="box"><div class="boxbar"><span>縦の分布</span><button id="profUnit">cm</button></div><canvas id="pLong"></canvas></div>
+    <div class="box"><div class="boxbar"><span>横の分布</span></div><canvas id="pLat"></canvas></div>
+    <div class="box"><div class="boxbar"><span id="histTitle">付与エネルギー</span></div><canvas id="pHist"></canvas></div>
+    <div class="box"><div class="boxbar"><span>出た粒子</span><span id="perEv">1 事象あたり</span></div><div id="escTable"></div></div>
+  </div>
+</main>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>粒子と物質シミュレーター</h1>
+  <p class="lead">物質に当てた粒子の飛跡とエネルギー</p>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="one" class="primary">1 事象</button>
+      <button id="loop">連続</button>
+      <button id="hundred">100 事象</button>
+    </div>
+    <div class="buttons row2">
+      <button id="clear">消す</button>
+      <button id="hide">設定を隠す</button>
+    </div>
+    <div class="buttons row2 hist"><span>履歴</span><button id="prev" title="前の事象">◀</button><output id="histPos">0/0</output><button id="next" title="次の事象">▶</button></div>
+
+    <h2>プリセット</h2>
+    <div id="presets" class="presets"></div>
+
+    <h2>粒子</h2>
+    <div id="particles" class="presets"></div>
+    <div class="param"><span>エネルギー</span><output id="eOut"></output><input id="energy" type="range" min="0" max="1000" step="1"></div>
+
+    <h2>物質</h2>
+    <div id="layout" class="presets"></div>
+    <div class="layer" id="layerA">
+      <select id="matA"></select>
+      <div class="param"><span id="labA">厚さ</span><output id="tOutA"></output><input id="thickA" type="range" min="0" max="1000" step="1"></div>
+    </div>
+    <div class="layer" id="layerB" hidden>
+      <select id="matB"></select>
+      <div class="param"><span>厚さ</span><output id="tOutB"></output><input id="thickB" type="range" min="0" max="1000" step="1"></div>
+    </div>
+    <div class="param" id="repRow" hidden><span>回数</span><output id="repOut"></output><input id="rep" type="range" min="2" max="60" step="1"></div>
+    <p id="matInfo" class="info"></p>
+
+    <h2>計算</h2>
+    <div class="param"><span>カット</span><output id="cutOut"></output><input id="cut" type="range" min="0" max="1000" step="1"></div>
+
+    <h2>表示</h2>
+    <label class="check"><input type="checkbox" id="showTracks" checked>飛跡</label>
+    <label class="check"><input type="checkbox" id="showHeat">付与の分布</label>
+    <label class="check"><input type="checkbox" id="animate" checked>動き</label>
+    <div class="param"><span>速さ</span><output id="spOut"></output><input id="speed" type="range" min="0" max="1000" step="1"></div>
+    <p class="keys">ホイール 拡大　ドラッグ 移動　ダブルクリック 元に戻す<br>
+    <kbd>Space</kbd> 1 事象　<kbd>C</kbd> 連続・一時停止　<kbd>←</kbd><kbd>→</kbd> 履歴<br><kbd>X</kbd> 消す　<kbd>H</kbd> 設定</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>事象</dt><dd>粒子 1 個を物質に入れてから、生まれた粒子がすべて止まるか外へ出るまで。</dd>
+      <dt>履歴</dt><dd>飛跡を記録した最後の 10 事象。◀ ▶ で前の事象の飛跡を表示。グラフは全事象の合計のまま。</dd>
+      <dt>飛跡</dt><dd>粒子の通った道。色が粒子の種類。光子は破線、中性子は点線。</dd>
+      <dt>付与エネルギー</dt><dd>物質に残ったエネルギー。電離、止まった粒子、原子核の反跳の合計。</dd>
+      <dt>付与の分布</dt><dd>付与エネルギーの場所ごとの合計。全事象の和。明るい色ほど大きな値。</dd>
+      <dt>縦の分布</dt><dd>深さごとの付与エネルギー。1 事象あたり。ボタンで単位を cm と X₀ に切りかえ。</dd>
+      <dt>横の分布</dt><dd>入射の軸からの距離ごとの付与エネルギー。線は内側の割合（右の目盛り）。点線は R_M。</dd>
+      <dt>付与エネルギーの分布</dt><dd>事象ごとの付与エネルギーのばらつき。σ/平均 が分解能。交互の構成では 2 つめの物質の分だけ。</dd>
+      <dt>出た粒子</dt><dd>物質の外へ出た粒子の数とエネルギー。← 前、→ 後ろ、↕ 横。見えないエネルギーはニュートリノと原子核の結合エネルギー。</dd>
+      <dt>放射長 X₀</dt><dd>高エネルギーの電子のエネルギーが制動放射で 1/e になる長さ。光子が対生成するまでの平均距離の 7/9。電磁シャワーの長さの単位。</dd>
+      <dt>相互作用長 λ</dt><dd>高エネルギーの陽子や中性子が原子核と反応するまでの平均距離。ハドロンシャワーの長さの単位。</dd>
+      <dt>臨界エネルギー E_c</dt><dd>電子が電離で失うエネルギーと放射で失うエネルギーが並ぶエネルギー。シャワーの粒子が増える限界。</dd>
+      <dt>モリエール半径 R_M</dt><dd>電磁シャワーの横の広がりの単位。半径 R_M の円柱に約 90% のエネルギー。</dd>
+      <dt>阻止能 dE/dx</dt><dd>荷電粒子が 1 cm 進むあいだに電離で失う平均エネルギー。ベーテ・ブロッホの式に密度効果と殻補正を入れて計算。</dd>
+      <dt>最小電離</dt><dd>dE/dx が最小になる速さ（βγ ≈ 3.5）の粒子。宇宙線のミュー粒子がほぼこれ。</dd>
+      <dt>ブラッグピーク</dt><dd>陽子やアルファ粒子が止まる直前に dE/dx が急に大きくなる山。がんの陽子線治療に利用。</dd>
+      <dt>飛程</dt><dd>荷電粒子が止まるまでに進む距離。</dd>
+      <dt>エネルギー損失のゆらぎ</dt><dd>電離の回数と 1 回の大きさが確率で決まるため、同じ厚さでも失うエネルギーにばらつき。薄い層ではランダウ分布の長い尾。</dd>
+      <dt>デルタ線</dt><dd>電離ではじき出された電子のうち、カットより大きいエネルギーのもの。これも飛跡として追跡。</dd>
+      <dt>多重散乱</dt><dd>原子核の電場で何度も少しずつ曲げられること。ハイランドの式の幅で角度と横ずれを決定。</dd>
+      <dt>制動放射</dt><dd>電子が原子核の電場で曲げられて光子を出すこと。高エネルギーの電子の主なエネルギー損失。</dd>
+      <dt>対生成</dt><dd>光子が原子核の近くで電子と陽電子に変わること。光子のエネルギー 1.022 MeV 以上。</dd>
+      <dt>コンプトン散乱</dt><dd>光子が電子をはじき、自分はエネルギーを失って曲がること。クライン・仁科の式。</dd>
+      <dt>光電効果</dt><dd>光子が原子に吸収され、電子を 1 個出すこと。低エネルギーの光子と重い原子で主な反応。K 殻の吸収端あり。</dd>
+      <dt>レイリー散乱</dt><dd>光子がエネルギーを失わずに原子全体で曲がること。</dd>
+      <dt>対消滅</dt><dd>陽電子が電子と出会い、光子 2 個に変わること。止まった陽電子からは 511 keV の光子が反対向きに 2 個。</dd>
+      <dt>電磁シャワー</dt><dd>制動放射と対生成のくり返しで電子と光子が増える現象。深さ約 ln(E/E_c) X₀ で最大。</dd>
+      <dt>ハドロンシャワー</dt><dd>原子核反応のくり返しで、パイ中間子や核子が増える現象。π⁰ は光子 2 個に崩壊し、電磁シャワーの源。</dd>
+      <dt>原子核反応</dt><dd>陽子、中性子、パイ中間子などが原子核とぶつかり、核子をはじき出し、パイ中間子を作ること。核子 1 個ごとに約 8 MeV の結合エネルギーが見えないエネルギーに。</dd>
+      <dt>弾性散乱</dt><dd>中性子が原子核をはじいて曲がること。水素では 1 回の衝突で平均半分のエネルギー損失。</dd>
+      <dt>中性子の捕獲</dt><dd>遅くなった中性子が原子核に吸収され、光子を出すこと。水素なら 2.2 MeV。</dd>
+      <dt>崩壊</dt><dd>π⁺ → μ⁺ ν、μ⁺ → e⁺ ν ν̄、K⁺ の各崩壊、π⁰ → γγ。止まった π⁻ と K⁻ と p̄ は原子核に吸収。止まった μ⁻ は原子核に捕獲されるか崩壊。</dd>
+      <dt>カット</dt><dd>飛程がこれより短い電子と、吸収の長さの 1/5 がこれより短い光子は、その場の付与エネルギーとして処理。GEANT4 の飛程カットと同じ考え方。小さいほど細かく、計算に時間。</dd>
+      <dt>交互</dt><dd>2 種類の物質の層のくり返し。重い物質でシャワーを起こし、シンチレータなどで一部を測るサンプリングカロリメータ。</dd>
+      <dt>分解能</dt><dd>付与エネルギーのばらつき σ と平均の比。小さいほど正確なエネルギー測定。</dd>
+      <dt>計算の方法</dt><dd>モンテカルロ法。粒子 1 個ずつを小さな歩みに分け、相互作用の起きる場所と結果を乱数で決定。電磁相互作用は GEANT4 の標準モデルを手本にした式。光電効果、レイリー散乱、多重散乱は簡略式。</dd>
+      <dt>簡単にした部分</dt><dd>原子核反応は独自の簡易モデル（核子の放出、パイ中間子の数と向き、結合エネルギー）。運動量は原子核が受け持つ扱い。中性子は 0.5 MeV 以下で動きをまとめ、移動の長さを乱数で決めて捕獲。0.5〜15 MeV の中性子の非弾性散乱、陽子とパイ中間子の原子核での弾性散乱、アルファ粒子の原子核反応は省略。ミュー粒子の放射は 1 つの近似スペクトル。蛍光 X 線、オージェ電子、LPM 効果、大角の単一散乱は省略。</dd>
+      <dt>確かめた値</dt><dd>最小電離の dE/dx（鉄、水）、陽子の飛程（水、PSTAR）、光子の減衰係数（水、鉛、XCOM）、鉛での電磁シャワーの深さと広がり、ハイランドの式、鉄でのパイ中間子の相互作用長。</dd>
+      <dt>物質の値</dt><dd>密度、平均励起エネルギー、X₀、λ、E_c、R_M、密度効果の係数は PDG の表の値。</dd>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="materials.js"></script>
+<script src="transport.js"></script>
+<script src="main.js?v=3"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

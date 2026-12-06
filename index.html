@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BEROTA</title>
-<meta name="description" content="BEROTA のページ。自己紹介と、ブラウザで遊べるゲーム。">
+<meta name="description" content="BEROTA のページ。自己紹介と、ブラウザで使えるツール、シミュレーター、ゲーム。">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,9 @@
   <h1>BEROTA</h1>
   <nav>
     <a href="#about">自己紹介</a>
-    <a href="#play">ゲーム</a>
+    <a href="#tools">ツール</a>
+    <a href="#sims">シミュレーター</a>
+    <a href="#games">ゲーム</a>
     <a href="#links">リンク</a>
   </nav>
 </header>
@@ -28,14 +30,31 @@
     <p>BEROTAです。Minecraftとかをやってます。物理とか数学が好きです。</p>
   </section>
 
-  <section id="play" class="panel">
-    <h2>ゲーム</h2>
-    <p>ブラウザでそのまま遊べます。</p>
+  <section id="tools" class="panel">
+    <h2>ツール</h2>
+    <p>入れた文字やファイルは、この端末の中だけで処理します。</p>
     <div class="games">
-      <!-- ゲーム1本 = games/<名前>/index.html。カードはこの形で追加:
+      <a class="game" href="tools/count/">
+        <div class="thumb"><img src="tools/count/thumb.svg" alt=""></div>
+        <h3>文字数カウント</h3>
+        <p>文字数、空白と改行を除いた文字数、英単語の数、行数を数えます。</p>
+      </a>
+      <a class="game" href="tools/pdf/">
+        <div class="thumb"><img src="tools/pdf/thumb.svg" alt=""></div>
+        <h3>PDF 編集</h3>
+        <p>結合、分割、並べ替え、回転、削除、文字や画像の書き込み、ページ番号、透かし。</p>
+      </a>
+    </div>
+  </section>
+
+  <section id="sims" class="panel">
+    <h2>シミュレーター</h2>
+    <p>ブラウザでそのまま動きます。</p>
+    <div class="games">
+      <!-- 1 本 = games/<名前>/index.html（ツールは tools/<名前>/）。カードはこの形で追加:
       <a class="game" href="games/<名前>/">
-        <div class="thumb"><img src="games/<名前>/thumb.png" alt=""></div>
-        <h3>ゲーム名</h3>
+        <div class="thumb"><img src="games/<名前>/thumb.svg" alt=""></div>
+        <h3>名前</h3>
         <p>一言説明</p>
       </a>
       -->
@@ -69,7 +88,22 @@
         <h3>量子コンピュータシミュレーター</h3>
         <p>ゲートを並べて量子回路を作ります。重ね合わせや干渉やもつれが、円とブロッホ球で目に見えます。</p>
       </a>
+      <a class="game" href="games/matter/">
+        <div class="thumb"><img src="games/matter/thumb.svg" alt=""></div>
+        <h3>粒子と物質シミュレーター</h3>
+        <p>電子や陽子やミュー粒子を、選んだ物質に当てます。電離、シャワー、原子核反応が飛跡とエネルギー分布で見られます。</p>
+      </a>
+      <a class="game" href="games/collider/">
+        <div class="thumb"><img src="games/collider/thumb.svg" alt=""></div>
+        <h3>加速器シミュレーター</h3>
+        <p>粒子と重心エネルギーを選んで衝突させます。生まれた粒子を 3D で見て、断面積のグラフで過程を比べられます。</p>
+      </a>
     </div>
+  </section>
+
+  <section id="games" class="panel">
+    <h2>ゲーム</h2>
+    <p>準備中です。</p>
   </section>
 
   <section id="links" class="panel">

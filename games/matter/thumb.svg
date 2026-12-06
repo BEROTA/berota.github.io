@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" shape-rendering="crispEdges">
+  <rect width="160" height="120" fill="#05060f"/>
+  <rect x="44" y="8" width="104" height="104" fill="#3a3d4e"/>
+  <rect x="44" y="8" width="2" height="104" fill="#5a5f7a"/>
+  <g fill="none" stroke-width="2" shape-rendering="auto">
+    <path d="M8 60 H44" stroke="#ff6b6b"/>
+    <path d="M44 60 L62 58 L80 50 L96 44 L112 40" stroke="#ff6b6b"/>
+    <path d="M62 58 L78 66 L94 72" stroke="#5fb8ff"/>
+    <path d="M80 50 L98 56 L116 62 L130 70" stroke="#ff6b6b"/>
+    <path d="M96 44 L110 30 L122 22" stroke="#5fb8ff"/>
+    <path d="M94 72 L108 84 L120 92" stroke="#ff6b6b"/>
+    <path d="M116 62 L128 54 L140 50" stroke="#5fb8ff"/>
+    <path d="M52 60 L70 54 L92 36 L104 26" stroke="#ffcc4d" stroke-dasharray="4 3"/>
+    <path d="M70 62 L88 78 L102 96 L112 106" stroke="#ffcc4d" stroke-dasharray="4 3"/>
+    <path d="M100 58 L120 76 L138 86" stroke="#ffcc4d" stroke-dasharray="4 3"/>
+    <path d="M110 38 L132 32 L146 28" stroke="#ffcc4d" stroke-dasharray="4 3"/>
+  </g>
+  <path d="M38 56 L44 60 L38 64 Z" fill="#ff6b6b"/>
+</svg>

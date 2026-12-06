@@ -117,7 +117,7 @@
     zoom = 1; layout(); analyse(); hud();
   }
 
-  // ---------- drawing: 粒子は円。結合した粒子は種類ごとに円を重ねて塗り（重なりは 1 回だけ塗る）、
+  // ---------- drawing: 粒子は円。「かたまり」表示では結合した粒子を種類ごとに円を重ねて塗り（重なりは 1 回だけ塗る）、
   // 低い解像度で描いて引き伸ばすことで、かたまりは境界のぼけた 1 つの薄い円に見える ----------
   const bcan = document.createElement('canvas'), bctx = bcan.getContext('2d');
   const bucket = { idx: null, key: null };
@@ -149,17 +149,17 @@
     for (let k = 0; k < NB; k++) cnt[k + 1] += cnt[k];
     const pos = cnt.slice(0, NB), idx = bucket.idx;
     for (let i = 0; i < n; i++) if (key[i] >= 0) idx[pos[key[i]]++] = i;
-    const alphaOf = (q, l) => LA[l] * (CH && q === 0 ? 0.55 : 1);
+    const alphaOf = (q, l) => LA[l] * (CH && q === 0 ? 0.55 : 1), blob = $('show-clus').checked;
     // 結合した粒子: 低解像度の層に半径 0.5 の円
     const kx = Math.max(2, 0.22 * s), bw = Math.ceil(a.w / kx) + 1, bh = Math.ceil(a.h / kx) + 1, br = 0.5 * s / kx;
     if (bcan.width !== bw || bcan.height !== bh) { bcan.width = bw; bcan.height = bh; } else bctx.clearRect(0, 0, bw, bh);
-    for (let q = 0; q < K2; q++) for (let l = 0; l < LV; l++) {
+    if (blob) for (let q = 0; q < K2; q++) for (let l = 0; l < LV; l++) {
       const k = ((q * LV + l) << 1) | 1; if (cnt[k] === cnt[k + 1]) continue;
       bctx.globalAlpha = 0.5 * alphaOf(q, l); bctx.fillStyle = col(q); bctx.beginPath();
       for (let p = cnt[k]; p < cnt[k + 1]; p++) { const i = idx[p], px = (ox + x[i] * s) / kx, py = (oy + y[i] * s) / kx; bctx.moveTo(px + br, py); bctx.arc(px, py, br, 0, 2 * Math.PI); }
       bctx.fill();
     }
-    ctx.imageSmoothingEnabled = true; ctx.drawImage(bcan, 0, 0, bw * kx, bh * kx);
+    if (blob) { ctx.imageSmoothingEnabled = true; ctx.drawImage(bcan, 0, 0, bw * kx, bh * kx); }
     if ($('show-bonds').checked) {
       ctx.strokeStyle = 'rgba(190,195,230,0.35)'; ctx.lineWidth = Math.max(1, s * 0.06); ctx.beginPath();
       for (let i = 0; i < n; i++) for (let q = 0; q < Life.MB; q++) {
@@ -169,10 +169,10 @@
       }
       ctx.stroke();
     }
-    // 結合していない粒子: 小さな円
+    // 小さな円: 全粒子（「かたまり」表示では結合していない粒子だけ）
     const rc = Math.max(1.5, 0.15 * s);
-    for (let q = 0; q < K2; q++) for (let l = 0; l < LV; l++) {
-      const k = (q * LV + l) << 1; if (cnt[k] === cnt[k + 1]) continue;
+    for (let q = 0; q < K2; q++) for (let l = 0; l < LV; l++) for (let b = 0; b < (blob ? 1 : 2); b++) {
+      const k = ((q * LV + l) << 1) | b; if (cnt[k] === cnt[k + 1]) continue;
       ctx.globalAlpha = alphaOf(q, l); ctx.fillStyle = col(q); ctx.beginPath();
       for (let p = cnt[k]; p < cnt[k + 1]; p++) { const i = idx[p], px = ox + x[i] * s, py = oy + y[i] * s; ctx.moveTo(px + rc, py); ctx.arc(px, py, rc, 0, 2 * Math.PI); }
       ctx.fill();
@@ -476,6 +476,7 @@
       else if (e.key === 'h' || e.key === 'H') setPanel(!panelShown);
       else if (e.key === 'b' || e.key === 'B') $('show-bonds').checked = !$('show-bonds').checked;
       else if (e.key === 'l' || e.key === 'L') $('show-light').checked = !$('show-light').checked;
+      else if (e.key === 'k' || e.key === 'K') $('show-clus').checked = !$('show-clus').checked;
     });
 
     // pointer: 左ドラッグでかき混ぜる、クリックで調べる、右ドラッグで移動、ホイールで拡大・縮小

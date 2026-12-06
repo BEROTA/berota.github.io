@@ -2,7 +2,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const TAU = Math.PI * 2;
-  const MAXQ = 6, MAXC = 24, MINC = 8;
+  const MAXQ = 8, MAXC = 120, MINC = 8;
   const FONT = 'DotGothic16, system-ui, sans-serif';
   const KFONT = '"Cambria Math", "STIX Two Math", "Times New Roman", serif';   // kets: the pixel font draws | like l and ⟩ like )
   const LABEL = { H: 'H', X: 'X', Y: 'Y', Z: 'Z', S: 'S', s: 'S†', T: 'T', t: 'T†', C: '●', W: '×', M: 'M' };
@@ -18,8 +18,11 @@
   let p = 0;                    // columns applied in the state on show
   let anim = null, playing = false, holdUntil = 0, speed = 1;
   let seed = newSeed(), presetOn = -1, tool = null, dirty = true;
+  let compiled = null;          // { algo, name, tip } while a circuit from the classical -> quantum section is unedited
+  let c2qAlgo = 'eval', c2qMsg = null;   // last algorithm pressed; line under its buttons { text, err }
   const undoStack = [];
   let shotsList = [], lastShot = -1, ampHover = -1;
+  let shown = null;             // basis states drawn when n > 6: those the run ever reaches
 
   function newSeed() { return Math.floor(Math.random() * 4294967296); }
   const lab = (i) => i.toString(2).padStart(circ.n, '0');
@@ -32,12 +35,32 @@
     traj = Q.run(circ, Q.rng(seed));
     traj.p1 = traj.states.map(([re, im]) => Array.from({ length: circ.n }, (_, q) => Q.prob1(re, im, circ.n, q)));
     D = Q.dist(circ);
+    shown = circ.n > 6 ? support() : null;
     shotsList = []; lastShot = -1; ampHover = -1;
     p = Math.min(p, circ.cols.length);
     $('qn').textContent = circ.n;
     renderTable();
     layout();
     dirty = true;
+  }
+
+  // states with probability at any step; a column of H can also light states between its two ends
+  function support() {
+    const n = circ.n, N = 1 << n, on = new Uint8Array(N);
+    const live = (st, i) => st[0][i] * st[0][i] + st[1][i] * st[1][i] > 1e-9;
+    for (const st of traj.states) for (let i = 0; i < N; i++) if (live(st, i)) on[i] = 1;
+    circ.cols.forEach((col, j) => {
+      let T = 0;
+      for (let q = 0; q < n; q++) if (col[q] === 'H') T |= Q.bitOf(n, q);
+      if (!T) return;
+      const subs = [];
+      for (let s = T; ; s = (s - 1) & T) { subs.push(s); if (!s) break; }
+      const st = traj.states[j];
+      for (let i = 0; i < N; i++) if (live(st, i)) for (const s of subs) on[i ^ s] = 1;
+    });
+    const list = [];
+    for (let i = 0; i < N; i++) if (on[i]) list.push(i);
+    return list;
   }
 
   // every change of gates goes through here: undo point, recompute, show the result
@@ -47,6 +70,7 @@
     fn();
     trim();
     presetOn = -1;
+    compiled = null; c2qMsg = null;
     renderPresets();
     stop();
     recompute();
@@ -58,6 +82,7 @@
     if (!s) return;
     circ = JSON.parse(s);
     presetOn = -1;
+    compiled = null; c2qMsg = null;
     renderPresets();
     stop();
     recompute();
@@ -88,22 +113,29 @@
       circ.input = Array.from({ length: n }, (_, q) => circ.input[q] || 0);
       circ.cols = circ.cols.map((col) => Array.from({ length: n }, (_, q) => (q < old ? col[q] : null)));
       circ.io = null;
+      circ.labels = null;
     });
   }
 
-  function loadPreset(k) {
-    const pr = QP[k];
+  function loadCircuit(c, preset, meta) {
     undoStack.push(JSON.stringify(circ));
-    circ = { n: pr.n, input: [...pr.input].map(Number), cols: pr.cols.map((s) => [...s].map((ch) => (ch === '-' ? null : ch))), io: pr.io || null };
-    presetOn = k;
+    circ = c;
+    presetOn = preset;
+    compiled = meta;
+    if (!meta) c2qMsg = null;
     renderPresets();
     seed = newSeed();
     stop();
     p = 0;
+    circWrap.scrollLeft = 0;
     recompute();
     playing = true;
     holdUntil = performance.now() + 500;
     updateButtons();
+  }
+  function loadPreset(k) {
+    const pr = QP[k];
+    loadCircuit({ n: pr.n, input: [...pr.input].map(Number), cols: pr.cols.map((s) => [...s].map((ch) => (ch === '-' ? null : ch))), io: pr.io || null }, k, null);
   }
 
   // ---- stepping ----
@@ -148,8 +180,8 @@
     $('circRow').style.minHeight = (circ.n * 26 + 34) + 'px';   // every wire stays visible; the page scrolls on small screens
     for (let pass = 0; pass < 2; pass++) {
       const ww = circWrap.clientWidth, h = circWrap.clientHeight, n = circ.n, nc = displayCols();
-      const narrow = ww < 420;
-      L.left = narrow ? 54 : 70;
+      const narrow = ww < 420, lw = circ.labels ? Math.max(2, ...circ.labels.map((t) => t.length)) : 2;
+      L.left = narrow ? 54 + (lw - 2) * 7 : 70;
       L.rh = Math.max(26, Math.min(64, (h - 30) / n));
       L.cw = Math.max(narrow ? 30 : 34, Math.min(58, L.rh * 1.05, (ww - L.left - 12) / nc));
       L.g = Math.min(L.cw, L.rh) * 0.74;
@@ -194,18 +226,6 @@
     // wires: each column's left half shows the state before it, the right half the state after it
     for (let q = 0; q < n; q++) {
       const y = wireY(q);
-      ctx.textAlign = 'left';
-      ctx.font = `12px ${FONT}`;
-      ctx.fillStyle = MUTED;
-      ctx.fillText('q' + q, 4, y + 4);
-      const bx = L.left - 34, on = circ.input[q];
-      ctx.fillStyle = on ? GOLD : '#23264a';
-      ctx.fillRect(bx, y - 10, 28, 20);
-      ctx.strokeStyle = EDGE; ctx.lineWidth = 2; ctx.strokeRect(bx, y - 10, 28, 20);
-      ctx.fillStyle = on ? EDGE : TEXT;
-      ctx.textAlign = 'center';
-      ctx.font = `15px ${KFONT}`;
-      ctx.fillText(`|${on}⟩`, bx + 14, y + 5);
       const seg = (x0, x1, k) => {
         const cl = (clAt(k) >> q) & 1;
         ctx.strokeStyle = wireColor(p1At(k)[q], 1);
@@ -273,6 +293,31 @@
       ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
       ctx.strokeRect(gapX(hover.c) + 2, wireY(hover.q) - L.rh / 2 + 2, L.cw - 4, L.rh - 4);
     }
+
+    // wire names and inputs stay at the left edge while a long circuit scrolls
+    const sx = circWrap.scrollLeft;
+    if (sx > 0) { ctx.fillStyle = '#05060f'; ctx.fillRect(sx, 0, L.left - 6, L.top + n * L.rh + 2); }
+    for (let q = 0; q < n; q++) {
+      const y = wireY(q);
+      ctx.textAlign = 'left';
+      ctx.font = `12px ${FONT}`;
+      ctx.fillStyle = MUTED;
+      ctx.fillText(circ.labels ? circ.labels[q] : 'q' + q, sx + 4, y + 4);
+      const bx = sx + L.left - 34, on = circ.input[q];
+      ctx.fillStyle = on ? GOLD : '#23264a';
+      ctx.fillRect(bx, y - 10, 28, 20);
+      ctx.strokeStyle = EDGE; ctx.lineWidth = 2; ctx.strokeRect(bx, y - 10, 28, 20);
+      ctx.fillStyle = on ? EDGE : TEXT;
+      ctx.textAlign = 'center';
+      ctx.font = `15px ${KFONT}`;
+      ctx.fillText(`|${on}⟩`, bx + 14, y + 5);
+    }
+  }
+
+  // keep the playhead in view while it moves
+  function follow(k) {
+    const x = gapX(k), sl = circWrap.scrollLeft, w = circWrap.clientWidth;
+    if (x < sl + L.left + 8 || x > sl + w - 24) circWrap.scrollLeft = Math.max(0, x - L.left - (w - L.left) * 0.25);
   }
 
   function box(ctx, x, y, g, code) {
@@ -331,14 +376,14 @@
       ctx.fillStyle = ent ? PINK : GOLD;
       ctx.beginPath(); ctx.arc(tx, ty, 3, 0, TAU); ctx.fill();
       ctx.font = `9px ${FONT}`; ctx.fillStyle = MUTED; ctx.textAlign = 'center';
-      ctx.fillText('0', cx, y - r - 2);
-      ctx.fillText('1', cx, y + r + 9);
+      if (r >= 13) { ctx.fillText('0', cx, y - r - 2); ctx.fillText('1', cx, y + r + 9); }
       const p1 = Math.max(0, Math.min(1, (1 - v[2]) / 2));
       ctx.textAlign = 'left';
       ctx.font = `${narrow ? 11 : 13}px ${FONT}`;
       ctx.fillStyle = wireColor(p1, 1);
-      ctx.fillText(Math.round(p1 * 100) + '%', cx + r + 6, y + (ent ? -1 : 4));
-      if (ent) { ctx.font = `${narrow ? 9 : 11}px ${FONT}`; ctx.fillStyle = PINK; ctx.fillText('もつれ', cx + r + 6, y + 13); }
+      const word = ent && L.rh >= 34;
+      ctx.fillText(Math.round(p1 * 100) + '%', cx + r + 6, y + (word ? -1 : 4));
+      if (word) { ctx.font = `${narrow ? 9 : 11}px ${FONT}`; ctx.fillStyle = PINK; ctx.fillText('もつれ', cx + r + 6, y + 13); }
     }
   }
 
@@ -360,13 +405,15 @@
     ctx.fillText('位相', lx - 13, ly + 4);
 
     const x0 = 8, y0 = 28, W = w - 16, H = h - 34 - 14;
+    const list = shown, cnt = list ? list.length : N;
     let best = 0, cols = 1;
-    for (let c = 1; c <= N; c++) { const rows = Math.ceil(N / c), s = Math.min(W / c, H / rows); if (s > best) { best = s; cols = c; } }
-    const cell = best, rows = Math.ceil(N / cols), ox = x0 + (W - cols * cell) / 2, oy = y0 + (H - rows * cell) / 2;
-    ampGrid = { ox, oy, cell, cols, N };
-    const R = cell * 0.36, fs = Math.min(13, cell * 0.95 / ((n + 2) * 0.62));
-    for (let i = 0; i < N; i++) {
-      const cx = ox + (i % cols + 0.5) * cell, cy = oy + (Math.floor(i / cols) + 0.42) * cell;
+    for (let c = 1; c <= cnt; c++) { const rows = Math.ceil(cnt / c), s = Math.min(W / c, H / rows); if (s > best) { best = s; cols = c; } }
+    const cell = best, rows = Math.ceil(cnt / cols), ox = x0 + (W - cols * cell) / 2, oy = y0 + (H - rows * cell) / 2;
+    ampGrid = { ox, oy, cell, cols, cnt, list };
+    const R = cell * 0.36, fs = Math.min(13, cell * 0.95 / ((n + 2) * (n > 6 ? 0.55 : 0.62)));
+    for (let j = 0; j < cnt; j++) {
+      const i = list ? list[j] : j;
+      const cx = ox + (j % cols + 0.5) * cell, cy = oy + (Math.floor(j / cols) + 0.42) * cell;
       const re = V.st[0][i], im = V.st[1][i], a = Math.hypot(re, im), ph = Math.atan2(im, re);
       ctx.strokeStyle = i === ampHover ? GOLD : 'rgba(154,160,208,0.35)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
@@ -398,13 +445,15 @@
     ctx.clearRect(0, 0, w, h);
     const n = circ.n, N = 1 << n, tot = shotsList.length, cnt = new Array(N).fill(0);
     for (const i of shotsList) cnt[i]++;
-    const bw = (w - 16) / N, fs = Math.min(11, bw / (0.5 * (n + 2))), showLab = fs >= 8;
-    const x0 = 8, y0 = 34, H = h - y0 - (showLab ? 18 : 8);
+    const list = [];
+    for (let i = 0; i < N; i++) if (n <= 6 || D[i] > 1e-9 || cnt[i]) list.push(i);
+    const bw = Math.min((w - 16) / list.length, n > 6 ? 64 : Infinity), fs = Math.min(11, bw / (0.5 * (n + 2))), showLab = fs >= (n > 6 ? 7 : 8);
+    const x0 = 8, y0 = 34, H = h - y0 - (showLab ? 18 : 8), xb = x0 + (w - 16 - bw * list.length) / 2;
     let top = 0;
-    for (let i = 0; i < N; i++) top = Math.max(top, D[i], tot ? cnt[i] / tot : 0);
+    for (const i of list) top = Math.max(top, D[i], tot ? cnt[i] / tot : 0);
     top = Math.max(top * 1.1, 0.05);
-    for (let i = 0; i < N; i++) {
-      const x = x0 + i * bw, f = tot ? cnt[i] / tot : 0;
+    list.forEach((i, j) => {
+      const x = xb + j * bw, f = tot ? cnt[i] / tot : 0;
       if (f > 0) { ctx.fillStyle = '#5fd38d'; ctx.fillRect(x + bw * 0.12, y0 + H * (1 - f / top), bw * 0.76, H * f / top); }
       if (D[i] > 1e-6) { ctx.fillStyle = GOLD; ctx.fillRect(x + bw * 0.04, y0 + H * (1 - D[i] / top) - 1, bw * 0.92, 2); }
       if (i === lastShot) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y0, bw - 2, H); }
@@ -412,7 +461,7 @@
         ctx.font = `${fs.toFixed(1)}px ${KFONT}`; ctx.fillStyle = MUTED; ctx.textAlign = 'center';
         ctx.fillText(`|${lab(i)}⟩`, x + bw / 2, h - 5);
       }
-    }
+    });
     ctx.strokeStyle = 'rgba(154,160,208,0.35)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x0, y0 + H + 0.5); ctx.lineTo(w - 8, y0 + H + 0.5); ctx.stroke();
     ctx.textAlign = 'left'; ctx.font = `12px ${FONT}`;
@@ -431,7 +480,7 @@
     $('outTitle').textContent = on ? '真理値表' : '測定結果';
     if (!on) return;
     const k = io.ins.length;
-    let html = '<table><tr>' + io.ins.map((q) => `<th>q${q}</th>`).join('') + '<th class="sep">→</th>' + io.outs.map(([q, name]) => `<th>${name}</th>`).join('') + '</tr>';
+    let html = '<table><tr>' + io.ins.map((q, j) => `<th>${io.names ? io.names[j] : 'q' + q}</th>`).join('') + '<th class="sep">→</th>' + io.outs.map(([q, name]) => `<th>${name}</th>`).join('') + '</tr>';
     for (let m = 0; m < 1 << k; m++) {
       const bits = io.ins.map((q, j) => [q, (m >> (k - 1 - j)) & 1]);
       const c2 = { n: circ.n, input: circ.input.slice(), cols: circ.cols };
@@ -482,13 +531,15 @@
   function updateHud() {
     const pr = presetOn >= 0 ? QP[presetOn] : null, st = traj.states[p], s = stops();
     const at = s.filter((v) => v <= p).length - 1;
-    const html = `<b>${pr ? pr.name : '自分の回路'}</b>` + (pr ? `<br><span class="tip">${pr.tip}</span>` : '') +
+    const name = pr ? pr.name : compiled ? compiled.name : '自分の回路', tip = pr ? pr.tip : compiled ? compiled.tip : '';
+    const html = `<b>${name}</b>` + (tip ? `<br><span class="tip">${tip}</span>` : '') +
       `<br>ステップ ${at} / ${s.length - 1}　<span class="state">${kind(st)}</span><br><span class="ket">${ket(st)}</span>`;
     if (html !== hudText) { hud.innerHTML = html; hudText = html; }
   }
 
   function draw(now) {
     const V = view(now);
+    if (playing || anim) follow(V.k);
     drawCirc(V);
     drawBloch(V);
     drawAmp(V);
@@ -523,7 +574,7 @@
     if (y < L.top - 2) return { zone: 'head', k: Math.max(0, Math.min(circ.cols.length, Math.round((x - L.left) / L.cw))) };
     const q = Math.floor((y - L.top) / L.rh), c = Math.floor((x - L.left) / L.cw);
     if (q < 0 || q >= circ.n) return { zone: 'none' };
-    if (x < L.left) return { zone: 'input', q };
+    if (x - circWrap.scrollLeft < L.left) return { zone: 'input', q };
     if (c >= 0 && c < L.nc) return { zone: 'cell', c, q };
     return { zone: 'none' };
   }
@@ -608,7 +659,7 @@
     if (!ampGrid) return;
     const r = ampC.getBoundingClientRect(), x = e.clientX - r.left - ampGrid.ox, y = e.clientY - r.top - ampGrid.oy;
     const c = Math.floor(x / ampGrid.cell), row = Math.floor(y / ampGrid.cell), i = row * ampGrid.cols + c;
-    const ni = c >= 0 && c < ampGrid.cols && row >= 0 && i < ampGrid.N ? i : -1;
+    const ni = c >= 0 && c < ampGrid.cols && row >= 0 && i < ampGrid.cnt ? (ampGrid.list ? ampGrid.list[i] : i) : -1;
     if (ni !== ampHover) { ampHover = ni; dirty = true; }
   });
   ampC.addEventListener('pointerleave', () => { if (ampHover >= 0) { ampHover = -1; dirty = true; } });
@@ -630,7 +681,50 @@
         boxEl.appendChild(b);
       });
     }
+    renderC2Q();
   }
+
+  // ---- classical -> quantum: formula, algorithm, compiled circuit ----
+  const ALGO = [['eval', '計算'], ['par', '並列'], ['grover', 'グローバー'], ['dj', 'ドイチュ・ジョザ']];
+  const fIn = $('c2qf'), infoEl = $('c2q-info');
+  const squash = (t) => t.replace(/\s+/g, '');
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function renderC2Q() {
+    const fb = $('c2q-f'), ab = $('c2q-a'), cur = squash(fIn.value);
+    fb.innerHTML = ''; ab.innerHTML = '';
+    for (const [name, text] of QF) {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.title = text;
+      if (squash(text) === cur) b.className = 'on';
+      b.addEventListener('click', () => { fIn.value = text; runC2Q(c2qAlgo); b.blur(); });
+      fb.appendChild(b);
+    }
+    for (const [key, name] of ALGO) {
+      const b = document.createElement('button');
+      b.textContent = name;
+      if (compiled && compiled.algo === key) b.className = 'on';
+      b.addEventListener('click', () => { runC2Q(key); b.blur(); });
+      ab.appendChild(b);
+    }
+    const m = c2qMsg && (c2qMsg.err || compiled) ? c2qMsg : null;
+    infoEl.textContent = m ? m.text : '';
+    infoEl.classList.toggle('err', !!(m && m.err));
+  }
+  function runC2Q(algo) {
+    c2qAlgo = algo;
+    const r = C2Q.compile(fIn.value, algo, MAXQ, MAXC);
+    if (r.error) { c2qMsg = { text: r.error, err: true }; renderC2Q(); return; }
+    const I = r.info, pct = (v) => +(v * 100).toFixed(1) + '%';
+    let t = `入力 ${I.k}${I.out ? '＋出力 1' : ''}＋補助 ${I.anc}　列 ${I.cols}`;
+    if (I.note) t += `　${I.note}　成功 ${pct(I.success)}`;
+    else if (I.quantum) t += `　古典 ${I.classical} 回 → 量子 ${I.quantum} 回` + (I.success !== undefined ? `　成功 ${pct(I.success)}` : '');
+    c2qMsg = { text: t };
+    const name = ALGO.find(([key]) => key === algo)[1];
+    loadCircuit(r.circ, -1, { algo, name, tip: `f = <code>${esc(fIn.value.trim().replace(/\s+/g, ' '))}</code>` });
+  }
+  fIn.addEventListener('input', () => { if (c2qMsg && c2qMsg.err) c2qMsg = null; renderC2Q(); });
+  fIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fIn.blur(); runC2Q(c2qAlgo); } });
 
   // playback speed slider (log scale)
   {
@@ -670,7 +764,7 @@
   click('fwd', () => step(1));
   click('reset', reset);
   click('undo', undo);
-  click('clear', () => { if (circ.cols.length || circ.input.some(Boolean)) edit(() => { circ.cols = []; circ.input = circ.input.map(() => 0); circ.io = null; }); });
+  click('clear', () => { if (circ.cols.length || circ.input.some(Boolean)) edit(() => { circ.cols = []; circ.input = circ.input.map(() => 0); circ.io = null; circ.labels = null; }); });
   click('hide', () => setPanel(false));
   click('show', () => setPanel(true));
   click('qminus', () => setN(circ.n - 1));
@@ -693,6 +787,7 @@
     }
   });
 
+  circWrap.addEventListener('scroll', () => { dirty = true; });
   const ro = new ResizeObserver(() => layout());
   for (const el of [circWrap, $('ampBox'), $('outBox')]) ro.observe(el);
 
@@ -706,7 +801,7 @@
   }
 
   if (/[?&]debug\b/.test(location.search)) {
-    window.__q = { get circ() { return circ; }, get p() { return p; }, get traj() { return traj; }, loadPreset, place, setN, step, togglePlay, get playing() { return playing; } };
+    window.__q = { get circ() { return circ; }, get p() { return p; }, get traj() { return traj; }, loadPreset, place, setN, step, togglePlay, runC2Q, get compiled() { return compiled; }, get shown() { return shown; }, get playing() { return playing; } };
   }
 
   renderPresets();

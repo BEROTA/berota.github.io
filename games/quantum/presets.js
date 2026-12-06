@@ -45,4 +45,15 @@
     { group: 'quantum', name: '量子フーリエ変換', n: 3, input: '001', cols: ['H--', 'SC-', 'T-C', '-H-', '-SC', '--H', 'W-W'],
       tip: '確率は全部同じ。位相が 45° ずつ回る' },
   ];
+
+  // formulas for the classical -> quantum section: [button name, formula]
+  root.QF = [
+    ['AND', 'a & b'],
+    ['OR', 'a | b'],
+    ['多数決', 'a&b | b&c | c&a'],
+    ['パリティ', 'a ^ b ^ c'],
+    ['SAT', '(a|b) & (~a|c) & (~b|~c)'],
+    ['定値', '(a|b|c) & ~a & ~b & ~c'],
+    ['均衡', 'a ^ b&c'],
+  ];
 })(typeof window !== 'undefined' ? window : globalThis);
