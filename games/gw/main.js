@@ -352,25 +352,45 @@
     hud.innerHTML = s;
   }
 
-  // ---- sound: the waveform at its real frequency ----
-  let actx = null, src = null;
-  function playSound() {
-    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
-    if (src) { try { src.stop(); } catch (e) { /* already stopped */ } src = null; }
-    const fs = actx.sampleRate, c = ci(), tEndS = Wv.tPeak + 10 * Wv.tauq;
-    let t0 = Wv.tAtFreq(20);
-    if ((tEndS - t0) * Wv.sec > 8) t0 = tEndS - 8 / Wv.sec;
-    const n = Math.ceil((tEndS - t0) * Wv.sec * fs), buf = actx.createBuffer(1, n, fs), d = buf.getChannelData(0);
-    const step = 1 / (fs * Wv.sec), fade = Math.min(n / 4, 0.05 * fs);
-    let pk = 0;
-    for (let k = 0; k < n; k++) { d[k] = Wv.hp(t0 + k * step, c); pk = Math.max(pk, Math.abs(d[k])); }
-    for (let k = 0; k < n; k++) d[k] *= (0.8 / pk) * Math.min(1, k / fade, (n - k) / (0.01 * fs));
-    src = actx.createBufferSource();
-    src.buffer = buf;
-    src.connect(actx.destination);
-    src.start();
+  // ---- sound: follows the animation time t. Pitch from the wave frequency (same at every playback speed),
+  // loudness from the wave amplitude, one swell per wave crest (the crest of the strip at "now") ----
+  const PITCH = 14000;        // Hz per unit of omega / 2pi (omega in c^3 / G M): 111 Hz at the start, 300 Hz at ISCO, ~1.2 kHz ringdown
+  let actx = null, osc = null, vol = null, soundOn = false, lastG = 0;
+  const soundBtn = $('sound');
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.textContent = on ? '音を消す' : '音を出す';
+    if (on) {
+      if (!actx) {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        osc = actx.createOscillator();
+        // fundamental plus a few harmonics, so the low start is heard on laptop speakers
+        osc.setPeriodicWave(actx.createPeriodicWave(new Float32Array(6), new Float32Array([0, 1, 0.5, 0.25, 0.12, 0.06])));
+        vol = actx.createGain();
+        vol.gain.value = 0;
+        osc.connect(vol).connect(actx.destination);
+        osc.start();
+      }
+      actx.resume();
+      if (!running) togglePlay();
+    }
+    sound();
   }
+  function sound() {
+    if (!actx) return;
+    let g = 0;
+    const now = actx.currentTime;
+    if (soundOn && running && !document.hidden) {
+      const w = Wv.omega(t), beat = w * RATE * P.speed / TAU;           // crests per second on screen
+      const depth = 0.7 * Math.max(0, Math.min(1, (12 - beat) / 6));      // no swell once the frame rate cannot follow it
+      g = 0.25 * Wv.amp(t) / Wv.amp(Wv.tPeak) * (1 - depth * (1 - Math.cos(Wv.phase(t))) / 2);
+      osc.frequency.setTargetAtTime(w / TAU * PITCH, now, 0.03);
+    }
+    if (g === 0 && lastG === 0) return;
+    vol.gain.setTargetAtTime(g, now, 0.015);
+    lastG = g;
+  }
+  document.addEventListener('visibilitychange', sound);
 
   // ---- panel ----
   const playBtn = $('play');
@@ -452,7 +472,7 @@
 
   playBtn.addEventListener('click', () => { togglePlay(); playBtn.blur(); });
   $('reset').addEventListener('click', (e) => { build(); e.currentTarget.blur(); });
-  $('sound').addEventListener('click', (e) => { playSound(); e.currentTarget.blur(); });
+  soundBtn.addEventListener('click', () => { setSound(!soundOn); soundBtn.blur(); });
   $('hide').addEventListener('click', () => setPanel(false));
   $('show').addEventListener('click', () => setPanel(true));
   for (const key of Object.keys(show)) $('show-' + key).addEventListener('change', (e) => setShow(key, e.target.checked));
@@ -462,7 +482,7 @@
     switch (e.key) {
       case ' ': e.preventDefault(); togglePlay(); break;
       case 'r': case 'R': build(); break;
-      case 's': case 'S': playSound(); break;
+      case 's': case 'S': setSound(!soundOn); break;
       case 'h': case 'H': setPanel(panel.hidden); break;
       case 'g': case 'G': setShow('field', !show.field); break;
       case 'w': case 'W': setShow('strip', !show.strip); break;
@@ -501,13 +521,14 @@
       if (t >= tEnd) { t = tEnd; running = false; ended = true; updateButtons(); }
       dirty = true;
     }
+    sound();
     if (dirty) { draw(); dirty = false; }
     if (now - hudAt > 200) { hudAt = now; updateHud(); }
     requestAnimationFrame(frame);
   }
 
   if (/[?&]debug\b/.test(location.search)) {
-    window.__gw = { P, build, draw, get t() { return t; }, set t(v) { t = v; dirty = true; }, get W() { return Wv; }, playSound };
+    window.__gw = { P, build, draw, get t() { return t; }, set t(v) { t = v; dirty = true; }, get W() { return Wv; }, setSound, get snd() { return actx && { on: soundOn, state: actx.state, f: osc.frequency.value, g: vol.gain.value }; } };
   }
 
   build();
