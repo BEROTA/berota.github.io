@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -30 320 240" shape-rendering="crispEdges">
+  <rect y="-30" width="320" height="240" fill="#05060f"/>
+  <g stroke-width="4">
+    <line x1="20" y1="50" x2="96" y2="50" stroke="#4a5090"/><line x1="96" y1="50" x2="220" y2="50" stroke="#a58e6e"/>
+    <line x1="20" y1="100" x2="150" y2="100" stroke="#4a5090"/><line x1="150" y1="100" x2="220" y2="100" stroke="#a58e6e"/>
+    <line x1="20" y1="150" x2="220" y2="150" stroke="#4a5090"/>
+  </g>
+  <rect x="78" y="32" width="36" height="36" fill="#5fd38d" stroke="#0b0c1a" stroke-width="3"/>
+  <text x="96" y="58" font-family="monospace" font-size="24" text-anchor="middle" fill="#0b0c1a">H</text>
+  <line x1="150" y1="50" x2="150" y2="100" stroke="#e8e6f0" stroke-width="3"/>
+  <circle cx="150" cy="50" r="7" fill="#e8e6f0"/>
+  <circle cx="150" cy="100" r="13" fill="#05060f" stroke="#e8e6f0" stroke-width="3"/>
+  <line x1="137" y1="100" x2="163" y2="100" stroke="#e8e6f0" stroke-width="3"/>
+  <line x1="150" y1="87" x2="150" y2="113" stroke="#e8e6f0" stroke-width="3"/>
+  <rect x="172" y="132" width="36" height="36" fill="#7ab8ff" stroke="#0b0c1a" stroke-width="3"/>
+  <text x="190" y="158" font-family="monospace" font-size="24" text-anchor="middle" fill="#0b0c1a">T</text>
+  <g shape-rendering="geometricPrecision">
+    <circle cx="268" cy="62" r="34" fill="none" stroke="#9aa0d0" stroke-width="2"/>
+    <ellipse cx="268" cy="62" rx="34" ry="10" fill="none" stroke="#9aa0d0" stroke-width="1.5" opacity="0.6"/>
+    <line x1="268" y1="62" x2="268" y2="62" stroke="#ff9ad5" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="268" cy="62" r="4" fill="#ff9ad5"/>
+    <circle cx="268" cy="132" r="34" fill="none" stroke="#9aa0d0" stroke-width="2"/>
+    <ellipse cx="268" cy="132" rx="34" ry="10" fill="none" stroke="#9aa0d0" stroke-width="1.5" opacity="0.6"/>
+    <line x1="268" y1="132" x2="292" y2="146" stroke="#ffcc4d" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="292" cy="146" r="4" fill="#ffcc4d"/>
+  </g>
+</svg>

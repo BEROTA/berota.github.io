@@ -27,5 +27,6 @@
   show.addEventListener('click', () => { set(true); show.blur(); });
   new ResizeObserver(place).observe(hud);
   window.addEventListener('resize', place);
+  document.addEventListener('scroll', place, true);   // the box can sit in a scrolling area
   place();
 })();

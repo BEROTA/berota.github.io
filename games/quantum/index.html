@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>量子コンピュータシミュレーター | BEROTA</title>
+<meta name="description" content="ゲートを並べて量子回路を作り、重ね合わせ・干渉・もつれを目で見る量子コンピュータのシミュレーター。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="quantum.css">
+</head>
+<body>
+<main id="main">
+  <div id="hud"></div>
+  <div id="circRow">
+    <div id="circWrap"><canvas id="circ"></canvas></div>
+    <canvas id="bloch"></canvas>
+  </div>
+  <div id="palette"></div>
+  <div id="bottom">
+    <div class="box" id="ampBox"><canvas id="amp"></canvas></div>
+    <div class="box" id="outBox">
+      <div class="boxbar"><span id="outTitle">測定結果</span><button id="shot1">1 回</button><button id="shot1000">1000 回</button></div>
+      <canvas id="hist"></canvas>
+      <div id="table" hidden></div>
+    </div>
+  </div>
+</main>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>量子コンピュータシミュレーター</h1>
+  <p class="lead">ゲートを並べて動かす量子回路</p>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="play" class="primary">再生</button>
+      <button id="back" title="1 歩戻る">◀</button>
+      <button id="fwd" title="1 歩進む">▶</button>
+      <button id="reset">最初から</button>
+    </div>
+    <div class="buttons row2">
+      <button id="undo">戻す</button>
+      <button id="clear">全部消す</button>
+      <button id="hide">設定を隠す</button>
+    </div>
+
+    <h2>量子ビット</h2>
+    <div class="qcount"><button id="qminus">−</button><output id="qn">3</output><button id="qplus">＋</button></div>
+
+    <h2>古典回路</h2>
+    <div id="pre-classic" class="presets"></div>
+    <h2>量子回路</h2>
+    <div id="pre-quantum" class="presets"></div>
+
+    <h2>表示</h2>
+    <div id="view-params"></div>
+    <p class="keys">ドラッグ ゲートを置く・動かす<br>ゲートを押して線を押す 置く<br>置いたゲートを押す 消す<br>|0⟩ を押す 入力の切りかえ<br>上の帯を押す ステップ移動<br>
+    <kbd>Space</kbd> 再生　<kbd>←</kbd><kbd>→</kbd> 1 歩　<kbd>R</kbd> 最初から<br><kbd>Ctrl+Z</kbd> 戻す　<kbd>H</kbd> 設定</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>量子ビット</dt><dd>0 と 1 を重ね合わせて持てるビット。左の q0, q1 … が 1 本ずつの線。</dd>
+      <dt>ビットの並び</dt><dd>|q0 q1 q2⟩ の順。左の数字が q0。</dd>
+      <dt>確定</dt><dd>1 つの組み合わせだけの状態。古典のビットと同じ。</dd>
+      <dt>重ね合わせ</dt><dd>いくつもの組み合わせの振幅を同時に持つ状態。測ると確率でどれか 1 つになる。</dd>
+      <dt>振幅</dt><dd>組み合わせごとの複素数。大きさの 2 乗が確率。</dd>
+      <dt>位相</dt><dd>振幅の向き。測っても見えないが、干渉の結果を変える。</dd>
+      <dt>状態の円</dt><dd>1 つの円が 1 つの組み合わせ。塗りの面積が確率、針と色が位相。金は +、青は −。円にマウスを乗せると数値。</dd>
+      <dt>干渉</dt><dd>同じ組み合わせに届く振幅の足し合わせ。向きが逆なら打ち消し合う。</dd>
+      <dt>測定</dt><dd>量子ビットを 0 か 1 に決める操作。結果は確率で決まり、状態はその結果に変わる。</dd>
+      <dt>もつれ</dt><dd>複数の量子ビットが 1 つの状態を共有し、1 つずつでは表せない状態。ブロッホ球の矢印が短くなる。</dd>
+      <dt>ブロッホ球</dt><dd>1 つの量子ビットの状態を表す球。上が 0、下が 1、赤道が半々。赤道上の向きが位相。</dd>
+      <dt>球の横の %</dt><dd>測ると 1 が出る確率。</dd>
+      <dt>線の色</dt><dd>測ると 1 が出る確率。暗い青が 0、金が 1。二重線は測定後の古典ビット。</dd>
+      <dt>H</dt><dd>アダマールゲート。0 を 0 と 1 が半々の重ね合わせにする。2 回で元に戻る。</dd>
+      <dt>X</dt><dd>NOT。0 と 1 を入れかえる。</dd>
+      <dt>Z と Y</dt><dd>Z は 1 の振幅の符号を反転。Y は X と Z を続けてかけたもの。</dd>
+      <dt>S と T</dt><dd>1 の振幅の位相を 90° と 45° 回す。S† と T† は逆向き。</dd>
+      <dt>●</dt><dd>制御。同じ列のゲートは、● の量子ビットが全部 1 のときだけ働く。</dd>
+      <dt>CNOT</dt><dd>● と ⊕。制御が 1 なら標的を反転。古典の XOR。</dd>
+      <dt>トフォリ</dt><dd>● 2 つと ⊕。両方 1 なら標的を反転。古典の AND。</dd>
+      <dt>×</dt><dd>同じ列の 2 つの × の量子ビットを交換（SWAP）。</dd>
+      <dt>M</dt><dd>測定。以後の線は二重線の古典ビット。● をつなぐと、測定結果で次のゲートを操作。</dd>
+      <dt>古典回路</dt><dd>X、CNOT、トフォリだけの量子回路は古典の論理回路と同じ。答えは 0 で用意した線に書き、入力は消さない（可逆計算）。</dd>
+      <dt>真理値表</dt><dd>古典回路の入力をすべて試した表。行を押すと入力が変わる。</dd>
+      <dt>量子並列</dt><dd>重ね合わせを入力にして、すべての入力を一度に計算すること。測ると答えは 1 つだけ出る。</dd>
+      <dt>ドイチュ・ジョザ</dt><dd>関数が定値（いつも同じ答え）か均衡（0 と 1 が半々）かを 1 回で判定するアルゴリズム。</dd>
+      <dt>ベルンシュタイン・ヴァジラニ</dt><dd>関数に隠したビット列を 1 回で読み出すアルゴリズム。</dd>
+      <dt>グローバー探索</dt><dd>目印の組み合わせの振幅を、符号の反転と平均での折り返しで育てる探索。3 量子ビットなら 2 周で 94.5%。</dd>
+      <dt>テレポーテーション</dt><dd>もつれと 2 ビットの測定結果で、量子状態を別の量子ビットへ移す方法。</dd>
+      <dt>超高密度符号</dt><dd>もつれを使い、1 つの量子ビットで 2 ビットを伝える方法。</dd>
+      <dt>量子フーリエ変換</dt><dd>振幅を周波数に分ける変換。素因数分解のショアのアルゴリズムの中心。</dd>
+      <dt>計算の方法</dt><dd>2ⁿ 個の複素数（状態ベクトル）を直接計算。ステップの途中の絵は、ゲートの回転を少しずつかけたもの。</dd>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="qsim.js"></script>
+<script src="presets.js"></script>
+<script src="main.js"></script>
+<script src="../hud.js"></script>
+</body>
+</html>
