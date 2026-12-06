@@ -257,16 +257,16 @@ async function addFiles(files) {
       const isPdf = head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
       if (isPdf) { const k = await addPdfPages(f.name, new Uint8Array(await f.arrayBuffer()), at); at += k; n += k; }
       else if (f.type.startsWith('image/')) { await addImagePage(f, at); at++; n++; }
-      else bad.push(`${f.name}（PDF でも画像でもない）`);
+      else bad.push(`${f.name}：PDF か画像（JPEG、PNG など）を選んでください`);
     } catch (e) {
       console.error(e);
-      bad.push(e.message === 'locked' ? `${f.name}（パスワードかコピー禁止の設定があり開けない）` : `${f.name}（読めない）`);
+      bad.push(e.message === 'locked' ? `${f.name}：パスワードかコピー禁止の設定付き。設定のない PDF を選んでください` : `${f.name}：中身を読めません。別のアプリで開けるか確かめてください`);
     }
   }
   if (!n) undoSt.pop();
   setBusy(false);
   renderGrid();
-  status(bad.length ? '開けないファイル：' + bad.join('、') : `${n} ページを追加`, bad.length > 0);
+  status(bad.length ? (n ? `${n} ページを追加　` : '') + 'エラー：' + bad.join('　') : `${n} ページを追加`, bad.length > 0);
 }
 
 // ---------------------------------------------------------------- thumbnails
@@ -599,7 +599,7 @@ async function run(label, fn) {
   if (busy) return;
   setBusy(true);
   try { await fn((i, n) => status(`${label}　${i + 1} / ${n}`)); }
-  catch (e) { console.error(e); status('書き出しに失敗：' + (e && e.message ? e.message : e), true); }
+  catch (e) { console.error(e); status(`エラー：書き出しに失敗（${e && e.message ? e.message : e}）。ページを減らして保存し直してください`, true); }
   setBusy(false);
 }
 async function finalBytes(list, prog) {
@@ -796,7 +796,7 @@ $('imgFile').addEventListener('change', async (e) => {
   try {
     const im = await imageBytes(f, 2400), w = ED.pendingW, h = w * im.h / im.w;
     newItem('image', ED.pending, { w, h, bytes: im.bytes, png: im.png, bmp: im.bmp, url: URL.createObjectURL(new Blob([im.bytes], { type: im.png ? 'image/png' : 'image/jpeg' })), imgKey: 'i' + nextItem });
-  } catch (err) { console.error(err); status('画像を読めない', true); }
+  } catch (err) { console.error(err); status('エラー：画像を読めません。JPEG か PNG を選んでください', true); }
   ED.pending = null;
 });
 function edDelete() { const p = curPage(), it = ED.item; if (!it) return; remember(); p.items = p.items.filter((x) => x !== it); ED.item = null; edItems(); }

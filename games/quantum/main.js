@@ -665,8 +665,14 @@
   ampC.addEventListener('pointerleave', () => { if (ampHover >= 0) { ampHover = -1; dirty = true; } });
 
   // ---- panel ----
-  const panel = $('panel'), playBtn = $('play');
-  function updateButtons() { playBtn.textContent = playing ? '一時停止' : '再生'; }
+  const panel = $('panel'), playBtn = $('play'), play2 = $('play2');
+  function updateButtons() {
+    const w = playing ? '一時停止' : '再生';
+    playBtn.textContent = w;
+    play2.querySelector('.w').textContent = w;
+    play2.querySelector('.i').textContent = playing ? '❚❚' : '▶';
+    play2.title = w;
+  }
 
   function renderPresets() {
     for (const group of ['classic', 'quantum']) {
@@ -697,14 +703,14 @@
       b.textContent = name;
       b.title = text;
       if (squash(text) === cur) b.className = 'on';
-      b.addEventListener('click', () => { fIn.value = text; runC2Q(c2qAlgo); b.blur(); });
+      b.addEventListener('click', () => { fIn.value = text; c2qMsg = null; renderC2Q(); b.blur(); });
       fb.appendChild(b);
     }
     for (const [key, name] of ALGO) {
       const b = document.createElement('button');
       b.textContent = name;
-      if (compiled && compiled.algo === key) b.className = 'on';
-      b.addEventListener('click', () => { runC2Q(key); b.blur(); });
+      if (key === c2qAlgo) b.className = 'on';
+      b.addEventListener('click', () => { c2qAlgo = key; if (c2qMsg && c2qMsg.err) c2qMsg = null; renderC2Q(); b.blur(); });
       ab.appendChild(b);
     }
     const m = c2qMsg && (c2qMsg.err || compiled) ? c2qMsg : null;
@@ -760,6 +766,8 @@
   }
   const click = (id, fn) => $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
   click('play', togglePlay);
+  click('play2', togglePlay);
+  click('c2qRun', () => runC2Q(c2qAlgo));
   click('back', () => step(-1));
   click('fwd', () => step(1));
   click('reset', reset);

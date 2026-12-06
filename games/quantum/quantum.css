@@ -251,6 +251,14 @@ body.nopanel #main { right: 0; }
 }
 .formula:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 .presets.algo { margin-top: 8px; }
+.hrow { display: flex; align-items: center; gap: 12px; margin: 20px 0 8px; }
+.hrow h2 { margin: 0; }
+.hrow button { padding: 1px 12px; font-size: 13px; }
+.fold { margin-top: 20px; }
+.fold summary { font-size: 15px; color: var(--green); cursor: pointer; }
+.fold .presets { margin-top: 8px; }
+.playL { order: 1; margin-left: auto; height: 34px; padding: 0 12px; white-space: nowrap; }
+.playL .i { margin-right: 6px; font-size: 11px; }
 .c2q-info { margin: 8px 0 0; min-height: 1.6em; font-size: 13px; line-height: 1.6; color: var(--gold); }
 .c2q-info.err { color: #ff8a7a; }
 #hud code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text); }
@@ -268,6 +276,9 @@ body.nopanel #main { right: 0; }
   #palette { gap: 4px; flex-wrap: nowrap; }
   #bloch { width: 84px; }
   #bottom { flex: 0 0 auto; height: 170px; }
-  .gate { width: 28px; height: 26px; font-size: 13px; box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.45), 2px 2px 0 var(--edge); }
+  .playL { height: 26px; width: 28px; padding: 0; }
+  .playL .w { display: none; }
+  .playL .i { margin: 0; }
+  .gate { width: 26px; height: 26px; font-size: 13px; box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.45), 2px 2px 0 var(--edge); }
   .gate.dark { box-shadow: inset 2px 2px 0 var(--hi), 2px 2px 0 var(--edge); }
 }

@@ -1,5 +1,6 @@
 // Classical -> quantum: compiles a Boolean formula over a, b, c, d into a circuit for qsim.js.
-// Formula: & AND, | OR, ~ NOT, ^ XOR (or the words), 0 1, parentheses; ~ binds tightest, then &, ^, | (as in C).
+// Formula: & * · or two terms side by side (ab) AND, | + OR, ~ ! before or ' after NOT, ^ ⊕ XOR (or the words),
+// 0 1, parentheses; NOT binds tightest, then AND, XOR, OR (as in C and in Boolean algebra).
 // Inputs are the letters used, in order. Wires: inputs, then the output f (not for Grover), then ancillas.
 // - NOT is a polarity flag: no gate, only an X before and after a negated control.
 // - OR is AND by De Morgan; an OR of products is split into disjoint products, so it becomes an XOR.
@@ -16,19 +17,20 @@
   // ---- parse ----
   function tokenize(src) {
     const s = src.normalize('NFKC'), out = [];
-    const SYM = { '&': '&', '*': '&', '∧': '&', '|': '|', '+': '|', '∨': '|', '~': '~', '〜': '~', '!': '~', '¬': '~', '^': '^', '⊕': '^', '(': '(', ')': ')' };
+    const SYM = { '&': '&', '*': '&', '·': '&', '・': '&', '×': '&', '∧': '&', '|': '|', '+': '|', '∨': '|', '~': '~', '〜': '~', '!': '~', '¬': '~',
+      "'": "'", '’': "'", '′': "'", '^': '^', '⊕': '^', '(': '(', ')': ')' };
     const WORD = { and: '&', or: '|', not: '~', xor: '^' };
     for (let i = 0; i < s.length;) {
       const ch = s[i];
       if (/\s/.test(ch)) { i++; continue; }
-      if (SYM[ch]) { out.push({ t: SYM[ch], i }); i++; continue; }
-      if (ch === '0' || ch === '1') { out.push({ t: 'k', v: +ch, i }); i++; continue; }
+      if (SYM[ch]) { out.push({ t: SYM[ch], i, s: ch }); i++; continue; }
+      if (ch === '0' || ch === '1') { out.push({ t: 'k', v: +ch, i, s: ch }); i++; continue; }
       const m = /^[a-z]+/i.exec(s.slice(i));
-      if (!m) throw { at: i };
+      if (!m) throw { at: i, kind: 'char', ch };
       const w = m[0].toLowerCase();
-      if (WORD[w]) out.push({ t: WORD[w], i });
-      else if (w.length === 1 && VARS.includes(w)) out.push({ t: 'v', v: VARS.indexOf(w), i });
-      else throw { at: i };
+      if (WORD[w]) out.push({ t: WORD[w], i, s: m[0] });
+      else if ([...w].every((x) => VARS.includes(x))) [...w].forEach((x, j) => out.push({ t: 'v', v: VARS.indexOf(x), i: i + j, s: m[0][j] }));   // abc = a AND b AND c
+      else throw { at: i, kind: 'letter', ch: m[0] };
       i += m[0].length;
     }
     return { tk: out, len: s.length };
@@ -39,30 +41,37 @@
     const { tk, len } = tokenize(src);
     let p = 0;
     const peek = () => tk[p] && tk[p].t;
-    const fail = () => { throw { at: tk[p] ? tk[p].i : len }; };
-    const bin = (sym, sub, op) => () => {
+    const fail = (kind) => { const t = tk[p]; throw { at: t ? t.i : len, kind, ch: t ? t.s : '' }; };
+    // a term may follow another with no sign between them: that is an AND (ab, a(b+c), (a+b)(c+d))
+    const starts = () => ['v', 'k', '(', '~'].includes(peek());
+    const bin = (sym, sub, op, side) => () => {
       const kids = [sub()];
-      while (peek() === sym) { p++; kids.push(sub()); }
+      while (peek() === sym || (side && starts())) { if (peek() === sym) p++; kids.push(sub()); }
       return kids.length > 1 ? { op, kids } : kids[0];
     };
-    const unary = () => {
-      if (peek() === '~') { p++; return { op: 'not', kid: unary() }; }
+    const primary = () => {
       const t = tk[p];
-      if (!t) fail();
+      if (!t) fail('operand');
       if (t.t === 'v') { p++; return { op: 'var', v: t.v }; }
       if (t.t === 'k') { p++; return { op: 'const', val: t.v }; }
       if (t.t === '(') {
         p++;
         const e = or();
-        if (peek() !== ')') fail();
+        if (peek() !== ')') fail('close');
         p++;
         return e;
       }
-      return fail();
+      return fail('operand');
     };
-    const and = bin('&', unary, 'and'), xor = bin('^', and, 'xor'), or = bin('|', xor, 'or');
+    const unary = () => {
+      if (peek() === '~') { p++; return { op: 'not', kid: unary() }; }
+      let e = primary();
+      while (peek() === "'") { p++; e = { op: 'not', kid: e }; }
+      return e;
+    };
+    const and = bin('&', unary, 'and', true), xor = bin('^', and, 'xor'), or = bin('|', xor, 'or');
     const e = or();
-    if (p < tk.length) fail();
+    if (p < tk.length) fail('extra');
     return e;
   }
 
@@ -301,11 +310,18 @@
 
   // algo: 'eval' one classical input, 'par' all inputs at once, 'grover', 'dj' (Deutsch-Jozsa)
   function compile(src, algo, maxq = 8, maxc = 120) {
-    if (!src.trim()) return { error: '式が空' };
+    if (!src.trim()) return { error: 'エラー：式を入力してください。例 a+b' };
     let e;
     try { e = parse(src); } catch (er) {
-      if (er && er.at !== undefined) return { error: `式のエラー　${er.at + 1} 文字目` };
-      throw er;
+      if (!er || er.at === undefined) throw er;
+      const at = er.at + 1;
+      return { error: {
+        char: `エラー：${at} 文字目の「${er.ch}」は使えません。記号は + | & ~ ' ^ と ( ) で書いてください`,
+        letter: `エラー：${at} 文字目の「${er.ch}」は使えません。入力は a〜d の文字で書いてください`,
+        operand: er.ch ? `エラー：${at} 文字目の「${er.ch}」の前に入力（a〜d）を書いてください` : 'エラー：式の最後に入力（a〜d）を書いてください',
+        close: 'エラー：( が閉じていません。最後に ) を足してください',
+        extra: `エラー：${at} 文字目の ) に対応する ( がありません。( を足すか ) を消してください`,
+      }[er.kind] };
     }
     const used = [...letters(e)].sort();
     if (!used.length) used.push(0);
@@ -319,7 +335,7 @@
     const O = oracle(f, k, base, out, algo !== 'dj');
     const n = base + O.nAnc;
     const info = { k, out: grover ? 0 : 1, anc: O.nAnc, n, M, N };
-    if (n > maxq) return { error: `量子ビット ${n}　上限 ${maxq}`, info };
+    if (n > maxq) return { error: `エラー：量子ビットが ${n} 個必要、上限は ${maxq}。項を減らして式を短くしてください`, info };
 
     const ins = used.map((_, j) => j), ops = [], input = new Array(n).fill(0);
     const layer = (g, qs) => qs.forEach((q) => ops.push({ c: [], g, t: q }));
@@ -332,7 +348,7 @@
       layer('H', ins);
       ops.push(...O.ops);
     } else if (algo === 'dj') {
-      if (M !== 0 && M !== N && 2 * M !== N) return { error: '定値でも均衡でもない', info };
+      if (M !== 0 && M !== N && 2 * M !== N) return { error: `エラー：ドイチュ・ジョザは f = 1 が 0 個・半分・全部の式で使ってください。この式は ${N} 通り中 ${M} 個`, info };
       input[out] = 1;
       layer('H', [...ins, out]);
       ops.push(...O.ops);
@@ -340,7 +356,7 @@
       layer('M', ins);
       Object.assign(info, { classical: N / 2 + 1, quantum: 1 });
     } else {
-      if (!M) return { error: 'f = 1 の入力なし', info };
+      if (!M) return { error: 'エラー：f = 1 になる入力が 0 個。グローバーは f = 1 が 1 個以上ある式で使ってください', info };
       // (2r+1) theta closest to 90 degrees; past half the inputs, Grover cannot beat a plain guess
       const th = Math.asin(Math.sqrt(M / N)), r = 2 * M >= N ? 0 : Math.round(Math.PI / (4 * th) - 0.5);
       layer('H', ins);
@@ -351,11 +367,11 @@
         layer('X', ins); layer('H', ins);
       }
       Object.assign(info, { iters: r, classical: N - M, quantum: r, success: Math.sin((2 * r + 1) * th) ** 2 });
-      if (!r) info.note = 'f = 1 が半分以上　0 周';
+      if (!r) info.note = `f = 1 が ${N} 通り中 ${M} 個、半分以上なので繰り返し 0 回`;
     }
     const cols = schedule(peephole(ops, n), n);
     info.cols = cols.length;
-    if (cols.length > maxc) return { error: `列 ${cols.length}　上限 ${maxc}`, info };
+    if (cols.length > maxc) return { error: `エラー：回路が ${cols.length} 列、上限は ${maxc}。項を減らして式を短くしてください`, info };
     const names = used.map((v) => VARS[v]);
     const labels = [...names, ...(grover ? [] : ['f']), ...new Array(O.nAnc).fill('anc')];
     const io = algo === 'eval' ? { ins, outs: [[k, 'f']], names } : null;

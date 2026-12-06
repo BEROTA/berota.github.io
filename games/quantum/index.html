@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="quantum.css?v=2">
+<link rel="stylesheet" href="quantum.css?v=3">
 </head>
 <body>
 <main id="main">
@@ -18,7 +18,7 @@
     <div id="circWrap"><canvas id="circ"></canvas></div>
     <canvas id="bloch"></canvas>
   </div>
-  <div id="palette"></div>
+  <div id="palette"><button id="play2" class="primary playL" title="再生"><span class="i">▶</span><span class="w">再生</span></button></div>
   <div id="bottom">
     <div class="box" id="ampBox"><canvas id="amp"></canvas></div>
     <div class="box" id="outBox">
@@ -51,11 +51,9 @@
     <h2>量子ビット</h2>
     <div class="qcount"><button id="qminus">−</button><output id="qn">3</output><button id="qplus">＋</button></div>
 
-    <h2>古典回路</h2>
-    <div id="pre-classic" class="presets"></div>
-    <h2>量子回路</h2>
-    <div id="pre-quantum" class="presets"></div>
-    <h2>古典→量子</h2>
+    <details class="fold"><summary>古典回路</summary><div id="pre-classic" class="presets"></div></details>
+    <details class="fold"><summary>量子回路</summary><div id="pre-quantum" class="presets"></div></details>
+    <div class="hrow"><h2>古典→量子</h2><button id="c2qRun" class="primary">変換</button></div>
     <input id="c2qf" class="formula" type="text" value="(a|b) &amp; ~c" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="式">
     <div id="c2q-f" class="presets"></div>
     <div id="c2q-a" class="presets algo"></div>
@@ -102,7 +100,7 @@
       <dt>超高密度符号</dt><dd>もつれを使い、1 つの量子ビットで 2 ビットを伝える方法。</dd>
       <dt>量子フーリエ変換</dt><dd>振幅を周波数に分ける変換。素因数分解のショアのアルゴリズムの中心。</dd>
       <dt>古典→量子</dt><dd>論理式を量子回路に直すこと。AND と OR は ● を並べた X、XOR は CNOT、NOT は X になる。</dd>
-      <dt>式</dt><dd>&amp; が AND、| が OR、~ が NOT、^ が XOR。a〜d が入力、f が出力の線。</dd>
+      <dt>式</dt><dd>a+b と a|b が OR、ab と a&amp;b が AND、a' と ~a が NOT、a^b が XOR。a〜d が入力、f が出力の線。</dd>
       <dt>可逆計算</dt><dd>入力を消さずに、答えを 0 の線に足す計算。逆順にたどると元に戻る。</dd>
       <dt>補助ビット</dt><dd>式の途中の答えを置く線。英語で ancilla、線の名前は anc。0 で始まり 0 に戻る。</dd>
       <dt>uncompute</dt><dd>補助ビットを作った手順を逆順にかけて 0 に戻すこと。ベネットの方法。残すと補助ビットが入力ともつれ、グローバーの干渉が消える。</dd>
@@ -120,8 +118,8 @@
 
 <script src="qsim.js"></script>
 <script src="presets.js?v=2"></script>
-<script src="c2q.js?v=2"></script>
-<script src="main.js?v=2"></script>
+<script src="c2q.js?v=3"></script>
+<script src="main.js?v=3"></script>
 <script src="../hud.js"></script>
 </body>
 </html>
