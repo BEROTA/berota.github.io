@@ -1,0 +1,260 @@
+// テキサスホールデム: 卓の表示と操作。ルール・CPU・期待値は engine.js
+(function () {
+  'use strict';
+  const H = window.Holdem;
+  const $ = (id) => document.getElementById(id);
+  const ME = 0, STACK = 2000, SB = 10, BB = 20;
+
+  // ピクセルのマーク（9×9）: スペード、ハート、ダイヤ、クラブ
+  const SUIT_BITS = [
+    ['....#....', '...###...', '..#####..', '.#######.', '#########', '#########', '.##.#.##.', '....#....', '...###...'],
+    ['.##...##.', '####.####', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....', '.........'],
+    ['....#....', '...###...', '..#####..', '.#######.', '#########', '.#######.', '..#####..', '...###...', '....#....'],
+    ['...###...', '..#####..', '..#####..', '##.###.##', '#########', '##.###.##', '....#....', '...###...', '.........'],
+  ];
+  const SUIT_SVG = SUIT_BITS.map((rows) => {
+    let d = '';
+    rows.forEach((r, y) => { for (let x = 0; x < 9; x++) if (r[x] === '#') d += `M${x} ${y}h1v1h-1z`; });
+    return `<svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+  });
+  const SUIT_NAME = ['スペード', 'ハート', 'ダイヤ', 'クラブ'];
+  // c: 0〜51 は表、null は裏、undefined は空き
+  function cardHTML(c, cls = '') {
+    if (c === undefined) return `<span class="card slot"></span>`;
+    if (c === null) return `<span class="card back"></span>`;
+    const s = c & 3, r = c >> 2, label = r === 8 ? '10' : H.RANKS[r];
+    return `<span class="card${s === 1 || s === 2 ? ' red' : ''}${cls ? ' ' + cls : ''}" title="${SUIT_NAME[s]} ${label}"><b>${label}</b>${SUIT_SVG[s]}</span>`;
+  }
+
+  // 席の位置（%）。0 番があなた、そこから左回り
+  const POS = {
+    wide: {
+      2: [[50, 85], [50, 14]],
+      3: [[50, 85], [17, 24], [83, 24]],
+      4: [[50, 85], [9, 48], [50, 14], [91, 48]],
+      5: [[50, 85], [9, 62], [27, 14], [73, 14], [91, 62]],
+      6: [[50, 85], [9, 64], [14, 20], [50, 12], [86, 20], [91, 64]],
+    },
+    tall: {
+      2: [[50, 85], [50, 13]],
+      3: [[50, 85], [20, 22], [80, 22]],
+      4: [[50, 85], [13, 48], [50, 13], [87, 48]],
+      5: [[50, 85], [13, 62], [20, 19], [80, 19], [87, 62]],
+      6: [[50, 85], [13, 64], [13, 32], [50, 12], [87, 32], [87, 64]],
+    },
+  };
+  const CX = 50, CY = 46;
+  const tall = matchMedia('(max-width: 640px)');
+
+  let G = null, nOpp = 3, level = 1, timer = 0, startStack = STACK, logN = 0, token = 0;
+  let L = null, turnKey = '', touched = false;
+
+  // ---------- 表示 ----------
+  function render() {
+    renderTable();
+    renderActs();
+    renderAssist();
+    renderLog();
+  }
+
+  function renderTable() {
+    const ps = G.players, pos = POS[tall.matches ? 'tall' : 'wide'][ps.length];
+    const done = G.phase === 'done', res = G.result, sd = done && res && res.showdown;
+    const winners = new Set(done && res ? res.pots.flatMap((x) => x.winners) : []);
+    const scores = new Map(sd ? res.scores.map((s) => [s.id, s]) : []);
+    const hl = new Set();   // メインポットを取った役の 5 枚
+    if (sd) for (const id of res.pots[0].winners) for (const c of scores.get(id).best) hl.add(c);
+
+    let html = '';
+    ps.forEach((p, i) => {
+      const [x, y] = pos[i], cls = ['seat'];
+      if (p.human) cls.push('me');
+      if (p.out) cls.push('out'); else if (p.folded) cls.push('fold');
+      if (G.phase === 'bet' && G.toAct === i) cls.push('turn');
+      if (winners.has(i)) cls.push('win');
+      let cards = '';
+      if (!p.out && p.hole.length && (p.human || !p.folded)) {
+        const open = p.human || (sd && !p.folded);
+        cards = p.hole.map((c) => cardHTML(open ? c : null, open && hl.has(c) ? 'hl' : '')).join('');
+      }
+      let hand = '';
+      if (scores.has(i)) hand = scores.get(i).cat;
+      else if (p.human && !p.folded && p.hole.length && G.board.length >= 3 && G.phase !== 'over') hand = H.CAT[H.catOf(H.evaluate(p.hole.concat(G.board)))];
+      html += `<div class="${cls.join(' ')}" style="left:${x}%;top:${y}%">` +
+        `<div class="cards">${cards}</div>` +
+        `<div class="plate"><span class="nm">${p.name}</span>${p.out ? '退場' : p.stack}${i === G.button && G.phase !== 'over' ? '<span class="dl">D</span>' : ''}</div>` +
+        `<div class="la">${p.last}</div>${hand ? `<div class="hand">${hand}</div>` : ''}</div>`;
+      if (G.phase === 'bet' && p.bet > 0) {
+        const f = tall.matches && x !== 50 ? 0.3 : 0.45;   // 縦長の卓では、横の席のチップを場のカードから離す
+        html += `<div class="chip" style="left:${x + (CX - x) * f}%;top:${y + (CY - y) * f}%">${p.bet}</div>`;
+      }
+    });
+    $('seats').innerHTML = html;
+
+    const b = G.phase === 'over' ? [] : G.board;
+    $('board').innerHTML = [0, 1, 2, 3, 4].map((k) => cardHTML(b[k], b[k] !== undefined && hl.has(b[k]) ? 'hl' : '')).join('');
+    const pot = G.phase === 'bet' ? H.potOf(G) : done && res ? res.pots.reduce((s, x) => s + x.amount, 0) : 0;
+    $('pot').textContent = pot ? `ポット ${pot}` : '';
+
+    let msg = '';
+    if (G.phase === 'bet') msg = `${H.STREET[G.street]}　${G.toAct === ME ? 'あなたの番' : ps[G.toAct].name + ' の番'}`;
+    else if (done && res) {
+      const m = res.pots[0], names = m.winners.map((id) => ps[id].name);
+      const who = names.length > 1 ? names.join('・') + ' で山分け' : names[0] + (m.winners[0] === ME ? 'の勝ち' : ' の勝ち');
+      const d = ps[ME].stack - startStack;
+      msg = `${who}${m.cat ? '（' + m.cat + '）' : ''}<br><span class="${d >= 0 ? 'plus' : 'minus'}">あなた ${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}</span>`;
+    } else if (G.phase === 'over') {
+      msg = ps[ME].out ? `チップがなくなりました（${G.hand} ハンド）` : `優勝（${G.hand} ハンド）`;
+    }
+    $('msg').innerHTML = msg;
+  }
+
+  function quickSizes() {
+    const pot = H.potOf(G), list = [];
+    const add = (label, to) => {
+      to = Math.round(Math.max(L.minTo, Math.min(L.maxTo, to)));
+      if (to === L.maxTo) label = 'オールイン';
+      if (!list.some((q) => q.to === to)) list.push({ label, to });
+    };
+    add('最小', L.minTo);
+    if (G.street === 0 && G.curBet <= G.bb) { add('2.5BB', G.bb * 2.5); add('4BB', G.bb * 4); }   // engine の sizes と同じ額
+    else { add('1/2 ポット', G.curBet + (pot + L.toCall) / 2); add('ポット', G.curBet + pot + L.toCall); }
+    add('オールイン', L.maxTo);
+    return list;
+  }
+
+  function setAmt(v) {
+    v = Math.round(Math.max(L.minTo, Math.min(L.maxTo, +v || 0)));
+    $('amt').value = $('amtN').value = v;
+    $('bRaise').textContent = (v === L.maxTo ? 'オールイン ' : L.bet ? 'ベット ' : 'レイズ ') + v;
+  }
+
+  function renderActs() {
+    const fin = G.phase !== 'bet', my = !fin && G.toAct === ME, p = G.players[ME];
+    $('bNext').hidden = !fin;
+    $('bNext').textContent = G.phase === 'over' ? '新しいゲーム' : '次のハンド';
+    for (const id of ['bFold', 'bCall', 'bRaise']) { $(id).hidden = fin; $(id).disabled = !my; $(id).classList.remove('rec'); }
+    $('sizer').hidden = fin;
+    if (fin) return;
+    if (!my) {
+      $('bCall').textContent = 'コール'; $('bRaise').textContent = 'レイズ'; $('bRaise').hidden = false;
+      $('sizer').style.visibility = 'hidden';
+      return;
+    }
+    L = H.legal(G);
+    $('bFold').disabled = L.canCheck;   // チェックできるときは降りる理由がない
+    $('bCall').textContent = L.canCheck ? 'チェック' : L.toCall >= p.stack ? `オールイン ${p.bet + L.toCall}` : `コール ${L.toCall}`;
+    $('bRaise').hidden = !L.canRaise;
+    $('sizer').style.visibility = L.canRaise ? 'visible' : 'hidden';
+    if (!L.canRaise) return;
+    const q = quickSizes(), key = G.hand + '-' + G.log.length;
+    $('quick').innerHTML = q.map((x) => `<button data-to="${x.to}">${x.label}</button>`).join('');
+    $('amt').min = $('amtN').min = L.minTo;
+    $('amt').max = $('amtN').max = L.maxTo;
+    if (key !== turnKey) { turnKey = key; touched = false; setAmt((q[1] || q[0]).to); }
+    else setAmt($('amt').value);
+  }
+
+  const pct = (x) => Math.round(x * 100) + '%';
+  const signed = (v) => { v = Math.round(v); return v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'; };
+
+  function renderAssist() {
+    const box = $('assist'), on = $('assistOn').checked;
+    box.hidden = !on;
+    const t = ++token;
+    if (!on) return;
+    if (!(G.phase === 'bet' && G.toAct === ME)) { box.innerHTML = '<h3>アシスト</h3><p class="mute">あなたの番に、手ごとの期待値を表示</p>'; return; }
+    box.innerHTML = '<h3>アシスト</h3><p class="mute">計算中…</p>';
+    setTimeout(() => {
+      if (t !== token) return;
+      showAssist(H.analyze(G, ME, { iters: 6000 }));
+    }, 30);
+  }
+
+  function showAssist(R) {
+    const p = G.players[ME];
+    const name = (o) => o.type === 'fold' ? 'フォールド' : o.type === 'check' ? 'チェック'
+      : o.type === 'call' ? (L.toCall >= p.stack ? `オールイン ${p.bet + L.toCall}` : `コール ${L.toCall}`)
+      : (o.allin ? 'オールイン ' : L.bet ? 'ベット ' : 'レイズ ') + o.to;
+    let h = `<h3>アシスト</h3><p class="eq">勝率 <b>${pct(R.eq)}</b>`;
+    if (R.toCall > 0) h += `　必要な勝率 <b>${pct(R.need)}</b>`;
+    h += '</p><table class="ev"><tr><th>手</th><th class="n">期待値</th><th class="n">全員降りる</th></tr>';
+    for (const o of R.opts) {
+      const best = o === R.best;
+      h += `<tr class="${best ? 'best' : ''}${o.type === 'raise' ? ' pick' : ''}" data-to="${o.to || ''}">` +
+        `<td>${best ? '▶ ' : ''}${name(o)}</td><td class="n">${signed(o.ev)}</td><td class="n">${o.pf != null ? pct(o.pf) : ''}</td></tr>`;
+    }
+    $('assist').innerHTML = h + '</table>';
+    const b = R.best;
+    $(b.type === 'fold' ? 'bFold' : b.type === 'raise' ? 'bRaise' : 'bCall').classList.add('rec');
+    if (b.type === 'raise' && !touched) setAmt(b.to);
+  }
+
+  function renderLog() {
+    const ol = $('log');
+    for (; logN < G.log.length; logN++) {
+      const s = G.log[logN], li = document.createElement('li');
+      li.textContent = s;
+      if (s.startsWith('—')) li.className = 'h';
+      else if (s.includes('を獲得')) li.className = 'w';
+      ol.appendChild(li);
+    }
+    while (ol.children.length > 400) ol.firstChild.remove();
+    ol.scrollTop = ol.scrollHeight;
+  }
+
+  // ---------- 進行 ----------
+  function step() {
+    clearTimeout(timer);
+    render();
+    if (G.phase !== 'bet' || G.toAct === ME) return;
+    const me = G.players[ME];
+    timer = setTimeout(() => { H.act(G, H.cpuMove(G)); step(); }, me.folded || me.allin ? 320 : 700);
+  }
+
+  function human(a) {
+    if (G.phase !== 'bet' || G.toAct !== ME) return;
+    H.act(G, a);
+    step();
+  }
+
+  function newGame() {
+    clearTimeout(timer);
+    const players = [{ name: 'あなた', human: true }];
+    for (let i = 1; i <= nOpp; i++) players.push({ name: `CPU ${i}`, level });
+    G = H.newGame({ players, stack: STACK, sb: SB, bb: BB });
+    $('log').innerHTML = ''; logN = 0;
+    nextHand();
+  }
+
+  function nextHand() {
+    startStack = G.players[ME].stack;
+    H.startHand(G);
+    if (G.phase === 'bet') G.log.push(`あなたの手札：${G.players[ME].hole.map(H.cardStr).join(' ')}`);
+    step();
+  }
+
+  // ---------- 操作 ----------
+  $('bFold').onclick = () => human({ type: 'fold' });
+  $('bCall').onclick = () => human({ type: L && L.canCheck ? 'check' : 'call' });
+  $('bRaise').onclick = () => human({ type: 'raise', to: +$('amt').value });
+  $('bNext').onclick = () => (G.phase === 'over' ? newGame() : nextHand());
+  $('newGame').onclick = newGame;
+  $('quick').onclick = (e) => { const b = e.target.closest('button'); if (b) { touched = true; setAmt(b.dataset.to); } };
+  $('amt').oninput = () => { touched = true; setAmt($('amt').value); };
+  $('amtN').onchange = () => { touched = true; setAmt($('amtN').value); };
+  $('assist').onclick = (e) => { const r = e.target.closest('tr.pick'); if (r && L) { touched = true; setAmt(r.dataset.to); } };
+  $('assistOn').onchange = () => { renderActs(); renderAssist(); };
+  $('nopp').onchange = () => { nOpp = +$('nopp').value; newGame(); };
+  $('levels').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    level = +b.dataset.lv;
+    for (const x of $('levels').children) x.classList.toggle('on', x === b);
+    for (const p of G.players) if (!p.human) p.level = level;   // 今のゲームの CPU もすぐ変わる
+  };
+  tall.addEventListener('change', renderTable);
+
+  if (/[?&]debug\b/.test(location.search)) window.__hm = { H, get G() { return G; } };
+  newGame();
+})();

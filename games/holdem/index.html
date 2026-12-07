@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>テキサスホールデム練習 | BEROTA</title>
+<meta name="description" content="CPU とテキサスホールデムで対戦する練習台。CPU の強さは 3 段階。アシストを付けると、各手の期待値と一番高い手を表示します。">
+<link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css?v=2">
+<link rel="stylesheet" href="holdem.css?v=1">
+</head>
+<body>
+<main class="tool">
+  <header class="thead">
+    <a class="back" href="../../#games">← BEROTA</a>
+    <h1>テキサスホールデム</h1>
+    <span class="lead">CPU と対戦して練習</span>
+  </header>
+
+  <div class="bar">
+    <label>相手 <select id="nopp"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select> 人</label>
+    <span class="gap"></span>
+    <span>CPU</span>
+    <span id="levels"><button data-lv="0">弱い</button><button data-lv="1" class="on">普通</button><button data-lv="2">強い</button></span>
+    <span class="gap"></span>
+    <label class="ck"><input type="checkbox" id="assistOn" checked>アシスト</label>
+    <span class="gap"></span>
+    <button id="newGame">新しいゲーム</button>
+  </div>
+
+  <div id="table">
+    <div class="felt"></div>
+    <div id="center"><div id="board"></div><div id="pot"></div><div id="msg"></div></div>
+    <div id="seats"></div>
+  </div>
+
+  <div id="acts">
+    <div class="main">
+      <button id="bFold">フォールド</button>
+      <button id="bCall">チェック</button>
+      <button id="bRaise">レイズ</button>
+      <button id="bNext" class="on" hidden>次のハンド</button>
+    </div>
+    <div class="sizer" id="sizer">
+      <span id="quick"></span>
+      <input type="range" id="amt" min="0" max="1" step="1">
+      <input type="number" id="amtN" min="0" step="1" inputmode="numeric">
+    </div>
+  </div>
+
+  <div class="cols">
+    <section class="box" id="assist"></section>
+    <section class="box"><ol id="log"></ol></section>
+  </div>
+
+  <details class="help">
+    <summary>用語解説</summary>
+    <dl>
+      <dt>テキサスホールデム</dt>
+      <dd>自分だけの手札 2 枚と、全員で使う場のカード 5 枚。この 7 枚から 5 枚を選んで役を作り、一番強い役の人がポットを獲得。</dd>
+      <dt>ハンドの流れ</dt>
+      <dd>プリフロップ（手札 2 枚）→ フロップ（場に 3 枚）→ ターン（4 枚目）→ リバー（5 枚目）→ ショーダウン。各ラウンドで順に賭ける。</dd>
+      <dt>ブラインド</dt>
+      <dd>カードを見る前に出す強制の賭け金。SB 10、BB 20。D（ディーラー）の左が SB、その左が BB で、ハンドごとに 1 席ずつ左へ移動。</dd>
+      <dt>ポット・サイドポット</dt>
+      <dd>ポットは賭けられたチップの合計。オールインの人は自分が出した額までしか取れず、それを超えた分はサイドポットとして残りの人で争う。</dd>
+      <dt>チェック・ベット</dt>
+      <dd>まだ誰も賭けていないラウンドで、賭けずに回すのがチェック、最初に賭けるのがベット。</dd>
+      <dt>コール・レイズ・フォールド</dt>
+      <dd>賭けに同じ額を出すのがコール、さらに上げるのがレイズ、降りて手札を捨てるのがフォールド。ボタンのコールの金額は足す額、ベットとレイズの金額はこのラウンドで出す合計。</dd>
+      <dt>オールイン</dt>
+      <dd>持っているチップを全部賭けること。</dd>
+      <dt>ショーダウン</dt>
+      <dd>リバーの賭けが終わったあと、残った人で手札を見せて役を比べること。</dd>
+      <dt>役（強い順）</dt>
+      <dd>ロイヤルフラッシュ（A から 10 の同じマーク）、ストレートフラッシュ（同じマークで 5 枚連続）、フォーカード（同じ数 4 枚）、フルハウス（3 枚と 2 枚）、フラッシュ（同じマーク 5 枚）、ストレート（5 枚連続、A2345 も可）、スリーカード、ツーペア、ワンペア、ハイカード。同じ役は、使う 5 枚の数の大きさで比較。</dd>
+      <dt>勝率</dt>
+      <dd>残りのカードと相手の手札をランダムに 6000 回配って、勝った割合（引き分けは人数で割る）。相手の手札は、ここまでの行動から推定した範囲で配る。レイズした相手は強い手札の割合が高い。</dd>
+      <dt>必要な勝率</dt>
+      <dd>コール額 ÷（ポット + コール額）。勝率がこれを超えれば、コールの期待値がプラス。</dd>
+      <dt>期待値</dt>
+      <dd>今フォールドした場合を 0 として、その手で増えるチップの平均。アシストは、このあとの賭けがないとして計算。一番高い手を金色で表示。ベット・レイズの額の候補は、最小・1/2 ポット・ポット（プリフロップの最初は 2.5BB・4BB）。オールインは、残りがポットの 3 倍以下のときだけ候補。</dd>
+      <dt>全員降りる</dt>
+      <dd>ベット・レイズで相手全員が降りる確率。相手は、こちらの範囲に対する勝率が必要な勝率に届かない手で降りるとして計算。賭けを受けても降りない相手ほど、降りにくいとして計算。</dd>
+      <dt>CPU の強さ</dt>
+      <dd>弱い：めったに降りない。普通：自分の手の勝率だけで判断。強い：アシストと同じ計算で、相手の降りやすさも記録して判断。</dd>
+    </dl>
+  </details>
+</main>
+<script src="engine.js?v=2"></script>
+<script src="main.js?v=2"></script>
+</body>
+</html>
