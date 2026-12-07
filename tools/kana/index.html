@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>半角カナ変換 | BEROTA</title>
+<meta name="description" content="全角カタカナを半角カナに変換するツール。ひらがな、英数字、スペースも選べて、半角から全角にも戻せます。文字はこの端末の中だけで処理します。">
+<link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css?v=2">
+<link rel="stylesheet" href="../text.css?v=1">
+</head>
+<body>
+<main class="tool">
+  <header class="thead">
+    <a class="back" href="../../#tools">← BEROTA</a>
+    <h1>半角カナ変換</h1>
+    <span class="lead">文字を入れると、すぐに変換</span>
+  </header>
+
+  <div class="bar">
+    <button id="toHalf" class="on">半角へ</button>
+    <button id="toFull">全角へ</button>
+    <span class="gap"></span>
+    <label class="ck" id="hiraL"><input type="checkbox" id="hira">ひらがなも</label>
+    <label class="ck"><input type="checkbox" id="alnum">英数字・記号も</label>
+    <label class="ck"><input type="checkbox" id="space">スペースも</label>
+  </div>
+
+  <div class="io">
+    <div><div class="cap">入力</div><textarea id="src" spellcheck="false" placeholder="ここにカタカナを入力、または貼り付け" aria-label="入力"></textarea></div>
+    <div><div class="cap">結果</div><textarea id="out" readonly aria-label="結果"></textarea></div>
+  </div>
+
+  <div class="row">
+    <button id="copy">コピー</button>
+    <button id="clear">消す</button>
+    <span class="status" id="status"></span>
+  </div>
+
+  <details class="help">
+    <summary>使い方・用語解説</summary>
+    <dl>
+      <dt>半角へ</dt><dd>全角のカタカナを半角に。ガ は ｶﾞ、パ は ﾊﾟ の 2 文字。。「」、・ー も半角に。</dd>
+      <dt>全角へ</dt><dd>半角カナを全角に。ｶﾞ は ガ の 1 文字に戻す。</dd>
+      <dt>ひらがなも</dt><dd>ひらがなもカタカナにして半角に。</dd>
+      <dt>英数字・記号も</dt><dd>Ａ１！ を A1! に。全角へ では逆。</dd>
+      <dt>スペースも</dt><dd>全角スペースを半角に。全角へ では逆。</dd>
+      <dt>近い字</dt><dd>ヮ ヵ ヶ ヰ ヱ は半角カナにないので、ﾜ ｶ ｹ ｲ ｴ に置き換え。</dd>
+      <dt>半角カナ</dt><dd>幅が半分のカタカナ。銀行振込の名義や、古いシステムの入力欄で使う。</dd>
+    </dl>
+  </details>
+</main>
+<script src="kana.js"></script>
+</body>
+</html>

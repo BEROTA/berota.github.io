@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" shape-rendering="crispEdges">
+  <defs>
+    <!-- letter A, thin (5x7) and bold (6x7) -->
+    <g id="a">
+      <rect x="1" y="0" width="3" height="1"/>
+      <rect x="0" y="1" width="1" height="6"/>
+      <rect x="4" y="1" width="1" height="6"/>
+      <rect x="1" y="3" width="3" height="1"/>
+    </g>
+    <g id="ab">
+      <rect x="1" y="0" width="4" height="1"/>
+      <rect x="0" y="1" width="2" height="6"/>
+      <rect x="4" y="1" width="2" height="6"/>
+      <rect x="2" y="3" width="2" height="1"/>
+    </g>
+    <!-- sparkle -->
+    <g id="sp">
+      <rect x="1" y="0" width="1" height="3"/>
+      <rect x="0" y="1" width="3" height="1"/>
+    </g>
+  </defs>
+  <rect width="160" height="120" fill="#14162b"/>
+  <rect x="10" y="26" width="140" height="66" fill="#0b0c1a"/>
+  <rect x="8" y="24" width="140" height="66" fill="#23264a"/>
+  <!-- plain, bold, italic -->
+  <use href="#a" fill="#f2f0e6" transform="translate(20 39) scale(5)"/>
+  <use href="#ab" fill="#ffcc4d" transform="translate(62 39) scale(5)"/>
+  <use href="#a" fill="#5fd38d" transform="translate(112 39) skewX(-14) scale(5)"/>
+  <!-- underline under the bold one -->
+  <rect x="58" y="80" width="38" height="3" fill="#ffcc4d"/>
+  <use href="#sp" fill="#ffcc4d" transform="translate(48 30) scale(3)"/>
+  <use href="#sp" fill="#f2f0e6" transform="translate(134 70) scale(2)"/>
+  <use href="#sp" fill="#5fd38d" transform="translate(14 96) scale(3)"/>
+  <use href="#sp" fill="#ffcc4d" transform="translate(140 8) scale(3)"/>
+</svg>

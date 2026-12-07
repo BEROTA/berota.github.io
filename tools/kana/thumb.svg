@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" shape-rendering="crispEdges">
+  <defs>
+    <!-- katakana カ on a 7x7 pixel grid -->
+    <g id="ka">
+      <rect x="0" y="1" width="7" height="1"/>
+      <rect x="2" y="0" width="1" height="4"/>
+      <rect x="6" y="1" width="1" height="5"/>
+      <rect x="1" y="4" width="1" height="2"/>
+      <rect x="0" y="6" width="1" height="1"/>
+      <rect x="4" y="6" width="2" height="1"/>
+    </g>
+  </defs>
+  <rect width="160" height="120" fill="#14162b"/>
+  <!-- full-width tile -->
+  <rect x="16" y="32" width="60" height="60" fill="#0b0c1a"/>
+  <rect x="14" y="30" width="60" height="60" fill="#f2f0e6"/>
+  <use href="#ka" fill="#3a3f7a" transform="translate(23 39) scale(6)"/>
+  <!-- arrow -->
+  <g fill="#ffcc4d">
+    <rect x="80" y="58" width="12" height="4"/>
+    <rect x="92" y="52" width="4" height="16"/>
+    <rect x="96" y="56" width="4" height="8"/>
+    <rect x="100" y="58" width="2" height="4"/>
+  </g>
+  <!-- half-width tile -->
+  <rect x="112" y="32" width="35" height="60" fill="#0b0c1a"/>
+  <rect x="110" y="30" width="35" height="60" fill="#f2f0e6"/>
+  <use href="#ka" fill="#3a3f7a" transform="translate(117 39) scale(3 6)"/>
+  <!-- width marks -->
+  <rect x="14" y="98" width="60" height="4" fill="#5fd38d"/>
+  <rect x="110" y="98" width="35" height="4" fill="#5fd38d"/>
+</svg>

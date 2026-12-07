@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文字化け修正 | BEROTA</title>
+<meta name="description" content="文字化けした文字から、保存と表示の文字コードを自動で当てて元に戻すツール。UTF-8、Shift_JIS、EUC-JP、ISO-2022-JP などに対応し、わざと化けさせることもできます。文字はこの端末の中だけで処理します。">
+<link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css?v=2">
+<link rel="stylesheet" href="../text.css?v=1">
+<style>
+  .io textarea { min-height: 24vh; }
+  .cands { margin-top: 10px; }
+  .cand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    width: 100%;
+    margin-top: 4px;
+    text-align: left;
+    background: var(--card);
+    box-shadow: 2px 2px 0 var(--edge);
+  }
+  .cand .pair { flex: 0 0 14em; font-size: 12px; color: var(--muted); }
+  .cand .pv { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 15px/1.6 system-ui, sans-serif; }
+  .cand.sel { outline: 2px solid var(--green); }
+  .cand.sel .pair { color: var(--green); }
+  @media (max-width: 700px) { .io textarea { min-height: 18vh; } .cand .pair { flex-basis: 9.5em; } }
+</style>
+</head>
+<body>
+<main class="tool">
+  <header class="thead">
+    <a class="back" href="../../#tools">← BEROTA</a>
+    <h1>文字化け修正</h1>
+    <span class="lead">化けた文字から文字コードを当てて戻す</span>
+  </header>
+
+  <div class="bar">
+    <button id="mFix" class="on">直す</button>
+    <button id="mMake">化けさせる</button>
+    <span class="gap"></span>
+    <label class="ck">保存 <select id="encA"></select></label>
+    <label class="ck">表示 <select id="encW"></select></label>
+  </div>
+
+  <div class="io">
+    <div><div class="cap" id="capIn">化けた文字</div><textarea id="src" spellcheck="false" aria-label="入力"></textarea></div>
+    <div><div class="cap" id="capOut">直した文字</div><textarea id="out" readonly aria-label="結果"></textarea></div>
+  </div>
+
+  <div class="row">
+    <button id="copy">コピー</button>
+    <button id="again">結果を入力へ</button>
+    <button id="clear">消す</button>
+    <span class="status" id="status"></span>
+  </div>
+
+  <div class="cands" id="cands"></div>
+
+  <details class="help">
+    <summary>使い方・用語解説</summary>
+    <dl>
+      <dt>文字化け</dt><dd>文字をバイト列にして保存したときの文字コードと、表示したときの文字コードが違うと起きる。</dd>
+      <dt>保存・表示</dt><dd>保存は文字をバイト列にした文字コード、表示はバイト列を文字に戻した文字コード。</dd>
+      <dt>直す</dt><dd>化けた文字を表示の文字コードでバイト列に戻し、保存の文字コードで読み直す。64 通りの組み合わせを全部試し、ふつうの文章らしさが一番高いものを選ぶ。</dd>
+      <dt>候補</dt><dd>入力より読みやすくなった組み合わせ。押すと切り替え。保存と表示を自分で選んでもよい。</dd>
+      <dt>化けさせる</dt><dd>保存と表示の文字コードを選び、わざと化けた文字を作る。</dd>
+      <dt>�</dt><dd>表示のときに読めなかったバイト。元のバイトは消えている。保存が UTF-8 のときは、前後のバイトから 1 つに決まる字だけ補う。決まらない字は � のまま。</dd>
+      <dt>結果を入力へ</dt><dd>2 回化けた文字は、結果をもう一度直す。</dd>
+      <dt>UTF-8</dt><dd>今のウェブやスマホの標準。</dd>
+      <dt>Shift_JIS</dt><dd>Windows の日本語（CP932）。</dd>
+      <dt>EUC-JP</dt><dd>古い Unix やウェブの日本語。</dd>
+      <dt>ISO-2022-JP</dt><dd>日本語のメール（JIS コード）。</dd>
+      <dt>Windows-1252</dt><dd>英語や西欧の言語。Latin-1 とほぼ同じ。</dd>
+      <dt>Windows-1251</dt><dd>ロシア語など。</dd>
+      <dt>GBK・Big5・EUC-KR</dt><dd>中国語（簡体字）、中国語（繁体字）、韓国語。</dd>
+    </dl>
+  </details>
+</main>
+<script src="mojibake.js"></script>
+</body>
+</html>
