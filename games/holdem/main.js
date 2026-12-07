@@ -343,6 +343,10 @@
   $('assist').onclick = (e) => { const r = e.target.closest('tr.pick'); if (r && L) { touched = true; setAmt(r.dataset.to); } };
   $('amode').onchange = () => { renderActs(); renderAssist(); };
   $('bgm').onchange = () => S.setBgm($('bgm').value);
+  const vol0 = localStorage.getItem('holdem-bgm-vol');   // 前に決めた音量を使う
+  if (vol0 !== null) $('bgmVol').value = vol0;
+  S.setVol($('bgmVol').value / 100);
+  $('bgmVol').oninput = () => { S.setVol($('bgmVol').value / 100); localStorage.setItem('holdem-bgm-vol', $('bgmVol').value); };
   $('sfxOn').onchange = () => S.setSfx($('sfxOn').checked);
   addEventListener('pointerdown', S.unlock, true);   // ブラウザは最初の操作まで音を出さない
   addEventListener('keydown', S.unlock, true);

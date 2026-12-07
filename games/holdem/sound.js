@@ -5,7 +5,7 @@
   const DIR = 'audio/';
   const SFX = { shuffle: 1, deal: 4, place: 4, fold: 3, chip: 3, stack: 4, handle: 3, gather: 1, collide: 2, knock: 2 };   // 名前と、録音の種類の数
   const BGM_GAIN = { lounge: 0.22, jazz: 0.33, bossa: 0.24 };   // 曲ごとの音量。効果音より下に置く（jazz は元が 3.5dB 小さい）
-  let ctx = null, sfxBus = null, bgmBus = null, sfxOn = true, track = 'lounge';
+  let ctx = null, sfxBus = null, bgmBus = null, sfxOn = true, track = 'lounge', vol = 0.7;   // vol: BGM の音量つまみ（0〜1）
   const bufs = {};
   const el = new Audio();
   el.loop = true;
@@ -51,7 +51,7 @@
     if (!ctx) return;   // 最初のクリックで始める
     const src = DIR + t + '.aac';
     if (!el.src.endsWith(src)) el.src = src;
-    bgmBus.gain.value = BGM_GAIN[t];
+    bgmBus.gain.value = BGM_GAIN[t] * vol * vol;   // 2 乗で、つまみの動きと聞こえる大きさをそろえる
     el.play().catch(() => {});
   }
 
@@ -60,7 +60,8 @@
 
   const S = {
     unlock, setBgm,
-    get state() { return { ctx: ctx && ctx.state, bgm: el.paused ? 0 : el.currentTime, src: el.src.split('/').pop(), loaded: Object.keys(bufs).length }; },   // 確認用
+    setVol(v) { vol = v; if (bgmBus && track !== 'off') bgmBus.gain.value = BGM_GAIN[track] * v * v; },
+    get state() { return { ctx: ctx && ctx.state, bgm: el.paused ? 0 : el.currentTime, src: el.src.split('/').pop(), gain: bgmBus && bgmBus.gain.value, loaded: Object.keys(bufs).length }; },   // 確認用
     setSfx(on) { sfxOn = on; },
     ready: () => !!ctx && sfxOn,
     shuffle() { play('shuffle', 0, 0.8); },

@@ -5,6 +5,7 @@ main.hm { max-width: 1320px; padding-top: 6px; padding-bottom: 12px; }
 
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-left: auto; font-size: 13px; }
 #levels { display: inline-flex; gap: 4px; margin-left: 2px; }
+#bgmVol { width: 70px; vertical-align: middle; accent-color: var(--gold); }
 
 button {
   padding: 1px 10px;
