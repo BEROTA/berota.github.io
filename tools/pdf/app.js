@@ -45,10 +45,17 @@ function updButtons() {
   for (const id of ['rotL', 'rotR', 'dup', 'del']) $(id).disabled = busy || !hs;
   for (const id of ['saveAll', 'saveSplit', 'savePng', 'selAll', 'edit']) $(id).disabled = busy || !has;
   $('saveSel').disabled = busy || !hs;
-  $('selNone').disabled = !hs;
   $('undo').disabled = busy || !undoSt.length;
   $('redo').disabled = busy || !redoSt.length;
   $('empty').hidden = has;
+  // ページがないときはページの操作を隠す。選んだページの操作は選んだときだけ下のバーに出す
+  document.body.classList.toggle('has', has);
+  document.body.classList.toggle('hist', undoSt.length + redoSt.length > 0);
+  document.body.classList.toggle('selon', hs);
+  $('selbar').hidden = !hs;
+  $('selN').textContent = `${sel.size} ページ選択`;
+  $('saveSel').textContent = `${sel.size} ページを保存`;
+  $('count').textContent = has ? `${pages.length} ページ` : '';
 }
 
 // ---------------------------------------------------------------- frames
@@ -307,6 +314,7 @@ const io = new IntersectionObserver((ents) => {
 
 // ---------------------------------------------------------------- grid
 const grid = $('grid');
+const SRC_COL = ['#5ac8ff', '#ff9a3c', '#6ee06e', '#c77dff', '#ff5a5a', '#ffd23f'];
 function drawCard(card) {
   const p = card._page;
   composite(card._cv, p, pages.indexOf(p), p.src.thumbs.get(p.idx), thumbScale(pageInfo(p)), true);
@@ -324,7 +332,11 @@ function renderGrid() {
     const cap = document.createElement('div');
     cap.className = 'cap';
     cap.innerHTML = `<b>${n + 1}</b><span></span>`;
-    cap.querySelector('span').textContent = p.src.gen ? p.src.name : `${p.src.name} ${p.idx + 1}`;
+    const nm = cap.querySelector('span');
+    nm.textContent = p.src.gen ? p.src.name : `${p.src.name} ${p.idx + 1}`;
+    nm.title = p.src.name;
+    // ファイルが 2 つ以上なら、ファイルごとの色の線で元のファイルを見分ける
+    if (sources.filter((s) => !s.gen).length > 1 && !p.src.gen) card.style.borderBottom = '6px solid ' + SRC_COL[sources.filter((s) => !s.gen).indexOf(p.src) % SRC_COL.length];
     const h = document.createElement('div');
     h.className = 'handle'; h.textContent = '⠿'; h.title = 'ドラッグで並べ替え';
     card.append(cv, cap, h);
