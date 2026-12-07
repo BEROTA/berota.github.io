@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>素数の模様 | BEROTA</title>
+<meta name="description" content="ウラムの螺旋、サックスの螺旋、幅を決めた表、素数の間隔の分布で、400 万までの素数の並びを眺める。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="primes.css?v=1">
+</head>
+<body>
+<main id="main">
+  <div id="viewBox">
+    <canvas id="view"></canvas>
+    <div id="hud"></div>
+  </div>
+</main>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>素数の模様</h1>
+  <p class="lead">並べ方を変えて見る素数の分布</p>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="zin">拡大</button>
+      <button id="zout">縮小</button>
+      <button id="home">元の位置</button>
+    </div>
+    <div class="buttons row2">
+      <button id="save">PNG で保存</button>
+      <button id="hide">設定を隠す</button>
+    </div>
+
+    <h2>並べ方</h2>
+    <div id="modes" class="presets">
+      <button data-m="ulam">ウラムの螺旋</button>
+      <button data-m="sacks">サックスの螺旋</button>
+      <button data-m="table">表</button>
+      <button data-m="gaps">間隔の分布</button>
+    </div>
+    <div class="param"><span>最大の数</span><output id="nOut"></output><input id="range" type="range" min="0" max="1000" step="1"></div>
+    <label class="fx" id="startRow"><span>中心の数</span><input id="start" type="number" min="1" max="1000" step="1"></label>
+    <div id="widthRow">
+      <div class="param"><span>表の幅</span><output id="wOut"></output><input id="width" type="range" min="2" max="240" step="1"></div>
+      <div class="presets" id="widths"><button>6</button><button>30</button><button>210</button><button>180</button></div>
+    </div>
+    <label class="check" id="logRow"><input type="checkbox" id="logY">縦軸を対数</label>
+
+    <div id="colorBox">
+      <h2>色</h2>
+      <div id="colors" class="presets">
+        <button data-c="prime">素数</button>
+        <button data-c="twin">双子素数</button>
+        <button data-c="div">約数の個数</button>
+      </div>
+      <div id="keyCat" class="keyrow"></div>
+      <div id="keyRamp" hidden><div class="ramp" id="ramp"></div><div class="ramplab"><span>約数 1 個</span><span id="rampMax"></span></div></div>
+    </div>
+
+    <h2>数</h2>
+    <dl class="stats" id="stats"></dl>
+
+    <p class="keys">ホイール 拡大・縮小　ドラッグ 移動<br>ダブルクリック 拡大（<kbd>Shift</kbd> で縮小）<br>
+    <kbd>+</kbd><kbd>-</kbd> 拡大・縮小　<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 移動<br><kbd>0</kbd> 元の位置　<kbd>H</kbd> 設定</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>素数</dt><dd>1 と自分自身でしか割り切れない 2 以上の整数。2、3、5、7、11、…</dd>
+      <dt>ウラムの螺旋</dt><dd>中心から渦巻き状に 1、2、3、… と並べた図。素数が斜めの線に集まる。1963 年、ウラムが会議中の落書きで発見。</dd>
+      <dt>中心の数</dt><dd>螺旋の中心に置く数。41 にすると n² + n + 41 の値が 1 本の斜めの線に並び、n = 0〜39 の 40 個がすべて素数（オイラーの式）。</dd>
+      <dt>サックスの螺旋</dt><dd>n を半径 √n、角度 2π√n の点に置く図。平方数 1、4、9、… が右の水平線に並び、素数は曲線に集まる。</dd>
+      <dt>表</dt><dd>幅 w の行に左から並べた図。素数は w と共通の約数を持たない列に集まる。幅 6 なら 1 列目と 5 列目。</dd>
+      <dt>間隔の分布</dt><dd>となり合う素数の差の回数。2 以外の素数は奇数なので、差は 1（2 と 3）を除いて偶数。6 の倍数の差が多い。</dd>
+      <dt>双子素数</dt><dd>差が 2 の素数の組。(3, 5)、(11, 13)、… 無限にあるかは未解決。</dd>
+      <dt>約数の個数</dt><dd>n を割り切る正の整数の数。素数は 2 個。明るいほど多い。</dd>
+      <dt>π(N)</dt><dd>N 以下の素数の数。</dd>
+      <dt>N / ln N、Li(N)</dt><dd>素数定理による π(N) の近似。Li(N) は 1/ln t を 2 から N まで積分した値で、N / ln N より正確。</dd>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="main.js?v=1"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

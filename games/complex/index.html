@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>複素関数の色塗り | BEROTA</title>
+<meta name="description" content="複素関数 f(z) を入れると、偏角を色、大きさを等高線で複素平面に描く（domain coloring）。零点、極、ゼータ関数の零点が見える。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="complex.css?v=1">
+</head>
+<body>
+<main id="main">
+  <div id="viewBox">
+    <canvas id="view"></canvas>
+    <div id="hud"></div>
+  </div>
+</main>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>複素関数の色塗り</h1>
+  <p class="lead">f(z) の偏角を色、大きさを縞で描く複素平面</p>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="zin">拡大</button>
+      <button id="zout">縮小</button>
+      <button id="home">元の位置</button>
+    </div>
+    <div class="buttons row2">
+      <button id="save">PNG で保存</button>
+      <button id="hide">設定を隠す</button>
+    </div>
+
+    <h2>関数</h2>
+    <label class="fx"><span>f(z) =</span><input id="f" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+    <p id="err" class="err" hidden></p>
+
+    <h2>プリセット</h2>
+    <div id="presets" class="presets"></div>
+
+    <h2>表示</h2>
+    <label class="check"><input type="checkbox" data-bit="1">大きさの等高線</label>
+    <label class="check"><input type="checkbox" data-bit="2">偏角の線</label>
+    <label class="check"><input type="checkbox" data-bit="4">実部・虚部の格子</label>
+    <label class="check"><input type="checkbox" data-bit="8">明暗（0 は黒、∞ は白）</label>
+
+    <h2>色の読み方</h2>
+    <div class="legend">
+      <div class="wheel"><i id="wheel"></i><span class="r">1</span><span class="t">i</span><span class="l">−1</span><span class="b">−i</span></div>
+      <p>色 = f(z) の向き（偏角）<br>零点のまわり：色が反時計回り<br>極のまわり：色が時計回り</p>
+    </div>
+
+    <p class="keys">ホイール 拡大・縮小　ドラッグ 移動<br>ダブルクリック 拡大（<kbd>Shift</kbd> で縮小）<br>
+    <kbd>+</kbd><kbd>-</kbd> 拡大・縮小　<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 移動<br><kbd>0</kbd> 元の位置　<kbd>H</kbd> 設定</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>複素関数</dt><dd>複素数 z に複素数 f(z) を対応させる関数。画面の点が z。</dd>
+      <dt>色</dt><dd>f(z) の偏角。赤が正の実数、黄緑が i、水色が負の実数、紫が −i の向き。</dd>
+      <dt>大きさの等高線</dt><dd>|f(z)| が 2 倍になるごとの縞。</dd>
+      <dt>偏角の線</dt><dd>偏角 30° ごとの線。</dd>
+      <dt>実部・虚部の格子</dt><dd>f(z) の実部と虚部が整数になる線。微分できる点では直角に交差（等角写像）。</dd>
+      <dt>明暗</dt><dd>|f(z)| が 0 に近いほど黒、大きいほど白。</dd>
+      <dt>零点</dt><dd>f(z) = 0 の点。まわりを 1 周すると色が反時計回りに 1 周。2 周なら 2 重の零点。</dd>
+      <dt>極</dt><dd>f(z) が無限大になる点。まわりで色が時計回りに 1 周。</dd>
+      <dt>真性特異点</dt><dd>exp(1/z) の 0 のような点。近くですべての色が無限回あらわれる。</dd>
+      <dt>分岐切断</dt><dd>log z や √z で色が急に変わる線。偏角を −180°〜180° にとるための切れ目。</dd>
+      <dt>ガンマ関数 Γ(z)</dt><dd>階乗の拡張。Γ(n) = (n − 1)!。0、−1、−2、… に極。</dd>
+      <dt>ゼータ関数 ζ(z)</dt><dd>1 + 1/2^z + 1/3^z + … を平面全体に広げた関数。z = 1 に極、−2、−4、… に零点。ほかの零点はすべて実部 1/2 の線の上（リーマン予想、未証明）。最初の零点は 1/2 + 14.13i。</dd>
+      <dt>使える記号</dt><dd>+ - * / ^ ( )、数（2、0.5、1e-3）、i、pi、z。2z のように * は省略可。</dd>
+      <dt>関数</dt><dd>sin cos tan sinh cosh tanh exp log sqrt、abs（絶対値）、re（実部）、im（虚部）、conj（複素共役）、gamma（Γ）、zeta（ζ）。</dd>
+      <dt>計算</dt><dd>画面は GPU の 32 bit の小数で計算。倍率の上限 約 10⁵。カーソルの値は 64 bit。ζ は |虚部| 85 まで正確。</dd>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="../formula.js?v=1"></script>
+<script src="main.js?v=1"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>フラクタルシミュレーター | BEROTA</title>
+<meta name="description" content="漸化式を自分で書いて、マンデルブロー集合やジュリア集合のようなフラクタルを描き、拡大して探索するシミュレーター。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fractal.css?v=1">
+</head>
+<body>
+<main id="main">
+  <div id="viewBox">
+    <canvas id="view"></canvas>
+    <div id="cross"></div>
+    <div id="hud"></div>
+  </div>
+</main>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>フラクタルシミュレーター</h1>
+  <p class="lead">漸化式のくり返しで描く複素平面の図形</p>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="zin">拡大</button>
+      <button id="zout">縮小</button>
+      <button id="home">元の位置</button>
+    </div>
+    <div class="buttons row2">
+      <button id="save">PNG で保存</button>
+      <button id="hide">設定を隠す</button>
+    </div>
+
+    <h2>漸化式</h2>
+    <label class="fx"><span>z ←</span><input id="f" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+    <label class="fx" id="z0row"><span>z₀ =</span><input id="z0" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+    <p id="err" class="err" hidden></p>
+
+    <h2>プリセット</h2>
+    <div id="presets" class="presets"></div>
+
+    <h2>集合</h2>
+    <div id="modes" class="presets"><button data-m="0">マンデルブロー</button><button data-m="1">ジュリア</button></div>
+    <p id="mnote" class="note">ジュリアの c = 画面の中心（十字）</p>
+    <div id="krow" class="fx" hidden><span>c =</span><input id="kr" type="number" step="0.001"><span>+</span><input id="ki" type="number" step="0.001"><span>i</span></div>
+
+    <h2>計算</h2>
+    <div class="param"><span>反復の上限</span><output id="nOut"></output><input id="iter" type="range" min="0" max="1000" step="1"></div>
+
+    <h2>色</h2>
+    <div id="pals" class="presets"></div>
+    <div class="param"><span>色の幅</span><output id="perOut"></output><input id="period" type="range" min="0" max="1000" step="1"></div>
+    <div class="param"><span>色のずれ</span><output id="offOut"></output><input id="offset" type="range" min="0" max="1000" step="1"></div>
+
+    <p class="keys">ホイール 拡大・縮小　ドラッグ 移動<br>ダブルクリック 拡大（<kbd>Shift</kbd> で縮小）<br>
+    <kbd>+</kbd><kbd>-</kbd> 拡大・縮小　<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 移動<br><kbd>0</kbd> 元の位置　<kbd>J</kbd> ジュリア　<kbd>H</kbd> 設定</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>複素数</dt><dd>x + yi の形の数。画面の横が実部 x、縦が虚部 y。</dd>
+      <dt>漸化式</dt><dd>z を次の z に置きかえる式。画面の点ごとにくり返し計算。</dd>
+      <dt>z₀</dt><dd>最初の z。マンデルブローで使用。c と数で書く式。</dd>
+      <dt>マンデルブロー集合</dt><dd>画面の点を c にして、z が遠くへ逃げない c の集まり。黒の部分。</dd>
+      <dt>ジュリア集合</dt><dd>c を 1 つに決め、画面の点を z₀ にして、z が逃げない z₀ の集まり。c がマンデルブロー集合の中なら 1 つにつながった形、外なら粉の形。</dd>
+      <dt>色</dt><dd>|z| が 1000 を超えるまでの回数。回数の間は補って連続に。黒は反復の上限まで超えなかった点。</dd>
+      <dt>反復の上限</dt><dd>くり返しの最大回数。拡大するほど細部に多く必要。</dd>
+      <dt>色の幅</dt><dd>色が 1 周する回数。</dd>
+      <dt>色のずれ</dt><dd>色の始まりの位置。</dd>
+      <dt>倍率</dt><dd>縦の幅 3 の画面との比。</dd>
+      <dt>計算</dt><dd>倍率が低いうちは GPU の 32 bit の小数で計算。細かくなると CPU の 64 bit の小数に切りかえ。上限は倍率 約 10¹²。</dd>
+      <dt>使える記号</dt><dd>+ - * / ^ ( )、数（2、0.5、1e-3）、i、pi、z、c。2z のように * は省略可。</dd>
+      <dt>関数</dt><dd>sin cos tan sinh cosh tanh exp log sqrt、abs（絶対値）、re（実部）、im（虚部）、conj（複素共役）。</dd>
+      <dt>トリコーン</dt><dd>z の複素共役を 2 乗。</dd>
+      <dt>バーニングシップ</dt><dd>z の実部と虚部の絶対値をとって 2 乗。</dd>
+      <dt>ロジスティック</dt><dd>個体数の増え方の式 c z (1 − z) の複素数版。</dd>
+      <dt>マグネット</dt><dd>磁性体の模型（くりこみ群）から出た式。</dd>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="../formula.js?v=1"></script>
+<script src="main.js?v=1"></script>
+<script src="../hud.js"></script>
+</body>
+</html>

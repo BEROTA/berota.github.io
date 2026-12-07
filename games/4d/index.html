@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4 次元の立体 | BEROTA</title>
+<meta name="description" content="超立方体や正百二十胞体など 6 つの正多胞体を 4 次元で回し、3 次元への影と断面を見る。">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="4d.css?v=1">
+</head>
+<body>
+<main id="main">
+  <div id="viewBox">
+    <canvas id="view"></canvas>
+    <div id="hud"></div>
+  </div>
+</main>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>4 次元の立体</h1>
+  <p class="lead">4 次元で回る立体の影と断面</p>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="pause">止める</button>
+      <button id="reset">向きを戻す</button>
+    </div>
+    <div class="buttons row2">
+      <button id="save">PNG で保存</button>
+      <button id="hide">設定を隠す</button>
+    </div>
+
+    <h2>立体</h2>
+    <div id="polys" class="presets">
+      <button data-p="5">五胞体</button>
+      <button data-p="8">超立方体</button>
+      <button data-p="16">十六胞体</button>
+      <button data-p="24">二十四胞体</button>
+      <button data-p="120">百二十胞体</button>
+      <button data-p="600">六百胞体</button>
+    </div>
+
+    <h2>見せ方</h2>
+    <div id="views" class="presets">
+      <button data-v="proj">影</button>
+      <button data-v="cut">断面</button>
+    </div>
+    <div id="projBox">
+      <div id="projs" class="presets" style="margin-top:8px">
+        <button data-q="persp">遠近</button>
+        <button data-q="ortho">平行</button>
+      </div>
+      <div class="param" id="distRow"><span>4 次元の視点の距離</span><output id="dOut"></output><input id="dist" type="range" min="1.2" max="6" step="0.05"></div>
+    </div>
+    <div id="cutBox">
+      <div class="param"><span>断面の位置 w</span><output id="hOut"></output><input id="cut" type="range" min="-1" max="1" step="0.005"></div>
+      <label class="check"><input type="checkbox" id="sweep">自動で動かす</label>
+      <label class="check"><input type="checkbox" id="ghost">全体の影</label>
+    </div>
+
+    <h2>表示</h2>
+    <label class="check"><input type="checkbox" id="wcol">w で色分け</label>
+    <div id="keyW"><div class="ramp" id="ramp"></div><div class="ramplab"><span>w = −1</span><span>0</span><span>w = +1</span></div></div>
+    <label class="check"><input type="checkbox" id="dots">頂点</label>
+    <label class="check"><input type="checkbox" id="cell">胞を 1 つ強調</label>
+    <button id="nextCell">次の胞</button>
+
+    <h2>回転の速さ</h2>
+    <div id="spPresets" class="presets">
+      <button data-s="one">XW 面だけ</button>
+      <button data-s="double">二重回転</button>
+      <button data-s="three">3 次元だけ</button>
+      <button data-s="zero">0 に</button>
+    </div>
+    <div id="speeds"></div>
+
+    <h2>ドラッグで回す面</h2>
+    <div id="drags" class="presets">
+      <button data-d="3">XZ・YZ（3 次元）</button>
+      <button data-d="4">XW・YW（4 次元）</button>
+    </div>
+
+    <h2>数</h2>
+    <dl class="stats" id="stats"></dl>
+
+    <p class="keys">ドラッグ 回転（<kbd>Shift</kbd> でもう一方の面）<br>ホイール 拡大・縮小<br>
+    <kbd>Space</kbd> 止める　<kbd>0</kbd> 向きを戻す<br><kbd>+</kbd><kbd>-</kbd> 拡大・縮小　<kbd>H</kbd> 設定</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>4 次元</dt><dd>x・y・z の 3 本の向きに、4 本目の向き w を足した空間。</dd>
+      <dt>正多胞体</dt><dd>同じ正多面体を、どの頂点のまわりも同じ形になるように貼り合わせた 4 次元の立体。6 種類だけある。</dd>
+      <dt>胞</dt><dd>4 次元の立体を囲む 3 次元の立体。超立方体の胞は立方体 8 個。</dd>
+      <dt>影</dt><dd>4 次元の立体を 3 次元に写した図。さらに画面の 2 次元に写して描く。</dd>
+      <dt>遠近・平行</dt><dd>影の写し方。遠近は w 方向に離れた視点から見た図で、w が大きい部分ほど大きく写る。平行は w を捨てた図。</dd>
+      <dt>4 次元の視点の距離</dt><dd>遠近の影の視点から立体の中心までの距離。立体の外接球の半径を 1 とする。近いほど内側と外側の大きさが違う。</dd>
+      <dt>断面</dt><dd>立体を w が一定の 3 次元空間で切った切り口。3 次元の多面体になり、胞 1 個の切り口が面 1 枚になる。</dd>
+      <dt>回転の面</dt><dd>4 次元の回転は軸ではなく面のまわりに回る。XW 面の回転は x と w を混ぜ、y と z は変えない。</dd>
+      <dt>二重回転</dt><dd>XW 面と YZ 面のように、共通の向きを持たない 2 つの面で同時に回る回転。3 次元にはない。</dd>
+      <dt>w で色分け</dt><dd>回転後の w の値で色を付ける。青は w が小さい側、金は大きい側。</dd>
+      <dt>五胞体</dt><dd>正四面体 5 個。3 次元の正四面体の仲間。</dd>
+      <dt>超立方体</dt><dd>立方体 8 個。正八胞体とも呼ぶ。3 次元の立方体の仲間。</dd>
+      <dt>十六胞体</dt><dd>正四面体 16 個。3 次元の正八面体の仲間。</dd>
+      <dt>二十四胞体</dt><dd>正八面体 24 個。3 次元に仲間がない。</dd>
+      <dt>百二十胞体</dt><dd>正十二面体 120 個。3 次元の正十二面体の仲間。</dd>
+      <dt>六百胞体</dt><dd>正四面体 600 個。3 次元の正二十面体の仲間。</dd>
+      <dt>シュレーフリ記号</dt><dd>{p,q,r} で正多胞体を表す。面は正 p 角形、1 本の辺のまわりに胞が r 個、胞は {p,q} の正多面体。</dd>
+      <dt>オイラーの式</dt><dd>4 次元の凸な立体では 頂点 − 辺 + 面 − 胞 = 0。</dd>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="poly.js?v=1"></script>
+<script src="main.js?v=1"></script>
+<script src="../hud.js"></script>
+</body>
+</html>
