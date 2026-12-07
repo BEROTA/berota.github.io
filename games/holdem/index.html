@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../style.css?v=2">
-<link rel="stylesheet" href="holdem.css?v=3">
+<link rel="stylesheet" href="holdem.css?v=4">
 </head>
 <body>
 <main class="tool hm">
@@ -22,6 +22,8 @@
       <span>CPU <span id="levels"><button data-lv="0">弱い</button><button data-lv="1" class="on">普通</button><button data-lv="2">強い</button></span></span>
       <label>速さ <select id="speed"><option value="1600" selected>ゆっくり</option><option value="1000">ふつう</option><option value="500">速い</option></select></label>
       <label>アシスト <select id="amode"><option value="pre" selected>先に</option><option value="post">あとで</option><option value="off">なし</option></select></label>
+      <label>BGM <select id="bgm"><option value="lounge" selected>ラウンジ</option><option value="jazz">ジャズ</option><option value="bossa">ボサノバ</option><option value="off">なし</option></select></label>
+      <label class="ck"><input type="checkbox" id="sfxOn" checked>効果音</label>
       <button id="newGame">新しいゲーム</button>
     </div>
   </header>
@@ -90,8 +92,10 @@
       <dd>弱い：めったに降りない。普通：自分の手の勝率だけで判断。強い：アシストと同じ計算で、相手の降りやすさも記録して判断。</dd>
     </dl>
   </details>
+  <p class="credit">効果音：Kenney「Casino Audio」「Impact Sounds」（CC0）　BGM：Kevin MacLeod「Airport Lounge」「Cool Vibes」「Bossa Antigua」（incompetech.com、<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）</p>
 </main>
 <script src="engine.js?v=4"></script>
-<script src="main.js?v=4"></script>
+<script src="sound.js?v=1"></script>
+<script src="main.js?v=5"></script>
 </body>
 </html>

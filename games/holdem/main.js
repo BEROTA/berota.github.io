@@ -1,7 +1,7 @@
 // テキサスホールデム: 卓の表示と操作。ルール・CPU・期待値は engine.js
 (function () {
   'use strict';
-  const H = window.Holdem;
+  const H = window.Holdem, S = window.HoldemSound;
   const $ = (id) => document.getElementById(id);
   const ME = 0, STACK = 200, SB = 1, BB = 2;
 
@@ -279,13 +279,23 @@
     render();
     if (G.phase !== 'bet' || G.toAct === ME) return;
     const me = G.players[ME];
-    timer = setTimeout(() => { H.act(G, H.cpuMove(G)); step(); }, me.folded || me.allin ? 300 : +$('speed').value);   // あなたの番が残っている間は、選んだ速さ
+    timer = setTimeout(() => { doAct(H.cpuMove(G)); step(); }, me.folded || me.allin ? 300 : +$('speed').value);   // あなたの番が残っている間は、選んだ速さ
+  }
+
+  // 手を進めて、その音を鳴らす
+  function doAct(a) {
+    const p = G.players[G.toAct], st = p.stack, nb = G.board.length;
+    const kind = H.act(G, a);
+    S.act(kind, st - p.stack);
+    const add = G.board.length - nb;
+    S.board(add, 0.35);
+    if (G.phase === 'done' && G.result) S.win(0.4 + add * 0.16, G.result.showdown);
   }
 
   function human(a) {
     if (G.phase !== 'bet' || G.toAct !== ME) return;
     if ($('amode').value === 'post') review(a);
-    H.act(G, a);
+    doAct(a);
     step();
   }
 
@@ -298,11 +308,24 @@
     nextHand();
   }
 
+  // 音があるときは、シャッフルの音のあとに配る
   function nextHand() {
+    if (!S.ready()) { deal(); return; }
+    clearTimeout(timer);
+    $('bNext').disabled = true;
+    S.shuffle();
+    timer = setTimeout(deal, 800);
+  }
+
+  function deal() {
+    $('bNext').disabled = false;
     reviews = [];
     startStack = G.players[ME].stack;
     H.startHand(G);
-    if (G.phase === 'bet') G.log.push(`あなたの手札：${G.players[ME].hole.map(H.cardStr).join(' ')}`);
+    if (G.phase === 'bet') {
+      G.log.push(`あなたの手札：${G.players[ME].hole.map(H.cardStr).join(' ')}`);
+      S.deal(2 * G.players.filter((p) => !p.out).length);
+    }
     step();
   }
 
@@ -319,6 +342,10 @@
   $('amtN').onchange = () => { touched = true; setAmt($('amtN').value); };
   $('assist').onclick = (e) => { const r = e.target.closest('tr.pick'); if (r && L) { touched = true; setAmt(r.dataset.to); } };
   $('amode').onchange = () => { renderActs(); renderAssist(); };
+  $('bgm').onchange = () => S.setBgm($('bgm').value);
+  $('sfxOn').onchange = () => S.setSfx($('sfxOn').checked);
+  addEventListener('pointerdown', S.unlock, true);   // ブラウザは最初の操作まで音を出さない
+  addEventListener('keydown', S.unlock, true);
   $('nopp').onchange = () => { nOpp = +$('nopp').value; newGame(); };
   $('levels').onclick = (e) => {
     const b = e.target.closest('button');
