@@ -3,7 +3,7 @@
   'use strict';
   const H = window.Holdem;
   const $ = (id) => document.getElementById(id);
-  const ME = 0, STACK = 2000, SB = 10, BB = 20;
+  const ME = 0, STACK = 200, SB = 1, BB = 2;
 
   // ピクセルのマーク（9×9）: スペード、ハート、ダイヤ、クラブ
   const SUIT_BITS = [
@@ -24,6 +24,41 @@
     if (c === null) return `<span class="card back"></span>`;
     const s = c & 3, r = c >> 2, label = r === 8 ? '10' : H.RANKS[r];
     return `<span class="card${s === 1 || s === 2 ? ' red' : ''}${cls ? ' ' + cls : ''}" title="${SUIT_NAME[s]} ${label}"><b>${label}</b>${SUIT_SVG[s]}</span>`;
+  }
+
+  // チップ: 白 1、赤 5、青 10、緑 25。横から見た山を 1 列ずつ SVG で描く
+  const DEN = [25, 10, 5, 1];
+  const CHIP_COL = {   // 上面、側面、区切り、縞
+    25: ['#5fd38d', '#2f9e5c', '#17582f', '#f6f3e8'],
+    10: ['#6e9cf5', '#3d6fd8', '#213f86', '#f6f3e8'],
+    5: ['#f06a72', '#c8323e', '#7a1a22', '#f6f3e8'],
+    1: ['#fbf9f0', '#d8d2bf', '#8f8a7a', '#3d6fd8'],
+  };
+  const colCache = new Map();
+  function chipCol(d, n) {
+    const key = d * 100 + n;
+    if (colCache.has(key)) return colCache.get(key);
+    const rows = ['..kkkkkkkkkk..', '.kLLLLLLLLLLk.', 'kLLLLLLLLLLLLk', 'kCLLLLLLLLLLCk'];
+    for (let i = 0; i < n; i++) rows.push('kCsCCCssCCCsCk', 'kDDDDDDDDDDDDk');
+    rows.push('.kkkkkkkkkkkk.');
+    const [Lc, Cc, Dc, Sc] = CHIP_COL[d], fill = { k: '#0b0c1a', L: Lc, C: Cc, D: Dc, s: Sc }, d2 = {};
+    rows.forEach((r, y) => { for (let x = 0; x < 14; x++) { const ch = r[x]; if (ch !== '.') d2[ch] = (d2[ch] || '') + `M${x} ${y}h1v1h-1z`; } });
+    const svg = `<svg viewBox="0 0 14 ${rows.length}" style="height:calc(var(--u) * ${rows.length})" shape-rendering="crispEdges" aria-hidden="true">` +
+      Object.keys(d2).map((ch) => `<path fill="${fill[ch]}" d="${d2[ch]}"/>`).join('') + '</svg>';
+    colCache.set(key, svg);
+    return svg;
+  }
+  // a 点を大きいチップから分け、1 列 cap 枚まで
+  function chipsHTML(a, cap) {
+    let h = '';
+    const t = [];
+    for (const d of DEN) {
+      let n = Math.floor(a / d);
+      a -= n * d;
+      if (n) t.push(`${d}×${n}`);
+      for (; n > 0; n -= cap) h += chipCol(d, Math.min(n, cap));
+    }
+    return h ? `<span class="chips" title="${t.join('・')}">${h}</span>` : '';
   }
 
   // 席の位置（%）。0 番があなた、そこから左回り
@@ -85,8 +120,8 @@
         `<div class="plate"><span class="nm">${p.name}</span>${p.out ? '退場' : p.stack}${i === G.button && G.phase !== 'over' ? '<span class="dl">D</span>' : ''}</div>` +
         `<div class="la">${p.last}</div>${hand ? `<div class="hand">${hand}</div>` : ''}</div>`;
       if (G.phase === 'bet' && p.bet > 0) {
-        const f = tall.matches && x !== 50 ? 0.3 : 0.45;   // 縦長の卓では、横の席のチップを場のカードから離す
-        html += `<div class="chip" style="left:${x + (CX - x) * f}%;top:${y + (CY - y) * f}%">${p.bet}</div>`;
+        const side = tall.matches && x !== 50;   // 縦長の卓の横の席は、場のカードに重ならないよう席の真下
+        html += `<div class="bet" style="left:${side ? x : x + (CX - x) * 0.45}%;top:${side ? y + 11 : y + (CY - y) * 0.45}%">${chipsHTML(p.bet, 5)}<b>${p.bet}</b></div>`;
       }
     });
     $('seats').innerHTML = html;
@@ -94,7 +129,8 @@
     const b = G.phase === 'over' ? [] : G.board;
     $('board').innerHTML = [0, 1, 2, 3, 4].map((k) => cardHTML(b[k], b[k] !== undefined && hl.has(b[k]) ? 'hl' : '')).join('');
     const pot = G.phase === 'bet' ? H.potOf(G) : done && res ? res.pots.reduce((s, x) => s + x.amount, 0) : 0;
-    $('pot').textContent = pot ? `ポット ${pot}` : '';
+    const mid = G.phase === 'bet' ? ps.reduce((s, p) => s + p.total - p.bet, 0) : pot;   // 前のラウンドまでに集めた分
+    $('pot').innerHTML = pot ? `${chipsHTML(mid, 6)}<span>ポット ${pot}</span>` : '';
 
     let msg = '';
     if (G.phase === 'bet') msg = `${H.STREET[G.street]}　${G.toAct === ME ? 'あなたの番' : ps[G.toAct].name + ' の番'}`;
@@ -112,16 +148,18 @@
   function quickSizes() {
     const pot = H.potOf(G), list = [];
     const add = (label, to) => {
-      to = Math.round(Math.max(L.minTo, Math.min(L.maxTo, to)));
       if (to === L.maxTo) label = 'オールイン';
       if (!list.some((q) => q.to === to)) list.push({ label, to });
     };
     add('最小', L.minTo);
-    if (G.street === 0 && G.curBet <= G.bb) { add('2.5BB', G.bb * 2.5); add('4BB', G.bb * 4); }   // engine の sizes と同じ額
-    else { add('1/2 ポット', G.curBet + (pot + L.toCall) / 2); add('ポット', G.curBet + pot + L.toCall); }
+    if (G.street === 0 && G.curBet <= G.bb) { add('2.5BB', H.nice(G.bb * 2.5, L)); add('3.5BB', H.nice(G.bb * 3.5, L)); }   // engine の sizes と同じ額
+    else { add('½ポット', H.nice(G.curBet + (pot + L.toCall) / 2, L)); add('ポット', H.nice(G.curBet + pot + L.toCall, L)); }
     add('オールイン', L.maxTo);
-    return list;
+    return list.sort((a, b) => a.to - b.to);
   }
+
+  // 切りのよい次の額: 10 未満は 1、10 以上は 5 ずつ
+  const bump = (v, dir) => (dir > 0 ? (v < 10 ? v + 1 : Math.floor(v / 5) * 5 + 5) : (v <= 10 ? v - 1 : Math.ceil(v / 5) * 5 - 5));
 
   function setAmt(v) {
     v = Math.round(Math.max(L.minTo, Math.min(L.maxTo, +v || 0)));
@@ -138,20 +176,20 @@
     if (fin) return;
     if (!my) {
       $('bCall').textContent = 'コール'; $('bRaise').textContent = 'レイズ'; $('bRaise').hidden = false;
-      $('sizer').style.visibility = 'hidden';
+      $('sizer').hidden = true;
       return;
     }
     L = H.legal(G);
     $('bFold').disabled = L.canCheck;   // チェックできるときは降りる理由がない
     $('bCall').textContent = L.canCheck ? 'チェック' : L.toCall >= p.stack ? `オールイン ${p.bet + L.toCall}` : `コール ${L.toCall}`;
     $('bRaise').hidden = !L.canRaise;
-    $('sizer').style.visibility = L.canRaise ? 'visible' : 'hidden';
+    $('sizer').hidden = !L.canRaise;
     if (!L.canRaise) return;
     const q = quickSizes(), key = G.hand + '-' + G.log.length;
-    $('quick').innerHTML = q.map((x) => `<button data-to="${x.to}">${x.label}</button>`).join('');
+    $('quick').innerHTML = q.map((x) => `<button data-to="${x.to}">${x.label} ${x.to}</button>`).join('');
     $('amt').min = $('amtN').min = L.minTo;
     $('amt').max = $('amtN').max = L.maxTo;
-    if (key !== turnKey) { turnKey = key; touched = false; setAmt((q[1] || q[0]).to); }
+    if (key !== turnKey) { turnKey = key; touched = false; setAmt((q.find((x) => x.label === '2.5BB' || x.label === '½ポット') || q[0]).to); }
     else setAmt($('amt').value);
   }
 
@@ -209,7 +247,7 @@
     render();
     if (G.phase !== 'bet' || G.toAct === ME) return;
     const me = G.players[ME];
-    timer = setTimeout(() => { H.act(G, H.cpuMove(G)); step(); }, me.folded || me.allin ? 320 : 700);
+    timer = setTimeout(() => { H.act(G, H.cpuMove(G)); step(); }, me.folded || me.allin ? 300 : +$('speed').value);   // あなたの番が残っている間は、選んだ速さ
   }
 
   function human(a) {
@@ -241,7 +279,9 @@
   $('bNext').onclick = () => (G.phase === 'over' ? newGame() : nextHand());
   $('newGame').onclick = newGame;
   $('quick').onclick = (e) => { const b = e.target.closest('button'); if (b) { touched = true; setAmt(b.dataset.to); } };
-  $('amt').oninput = () => { touched = true; setAmt($('amt').value); };
+  $('amt').oninput = () => { touched = true; setAmt(H.nice(+$('amt').value, L)); };
+  $('amtUp').onclick = () => { touched = true; setAmt(bump(+$('amtN').value, 1)); };
+  $('amtDn').onclick = () => { touched = true; setAmt(bump(+$('amtN').value, -1)); };
   $('amtN').onchange = () => { touched = true; setAmt($('amtN').value); };
   $('assist').onclick = (e) => { const r = e.target.closest('tr.pick'); if (r && L) { touched = true; setAmt(r.dataset.to); } };
   $('assistOn').onchange = () => { renderActs(); renderAssist(); };
@@ -255,6 +295,6 @@
   };
   tall.addEventListener('change', renderTable);
 
-  if (/[?&]debug\b/.test(location.search)) window.__hm = { H, get G() { return G; } };
+  if (/[?&]debug\b/.test(location.search)) window.__hm = { H, get G() { return G; }, chipsHTML };
   newGame();
 })();

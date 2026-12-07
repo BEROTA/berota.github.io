@@ -330,10 +330,17 @@
   // フォールド 0、チェック E×ポット、コール E×(ポット+コール額) − コール額
   // ベット・レイズ: 相手は「こちらの範囲に対する勝率の目安 < 必要な勝率」の手で降りるとして、全員が降りる確率 Pf と、続ける手に対する勝率 Ec から
   //   Pf×ポット + (1−Pf)×(Ec×(ポット + 出す額 + 相手が足す額) − 出す額)
+  // 額の丸め: 10 未満は 1 刻み、10 以上は 5 刻み。最小額より下なら最小額の上の切りのよい額、持ち点を超えればオールイン
+  function nice(to, L) {
+    if (to >= L.maxTo) return L.maxTo;
+    let v = to < 10 ? Math.round(to) : Math.round(to / 5) * 5;
+    if (v < L.minTo) v = L.minTo < 10 ? L.minTo : Math.ceil(L.minTo / 5) * 5;
+    return Math.min(v, L.maxTo);
+  }
   function sizes(G, L, p) {
     const pot = potOf(G), out = new Set();
-    const add = (to) => { to = Math.round(Math.max(L.minTo, Math.min(L.maxTo, to))); if (to > G.curBet) out.add(to); };
-    if (G.street === 0 && G.curBet <= G.bb) { add(G.bb * 2.5); add(G.bb * 4); }
+    const add = (to) => { to = nice(to, L); if (to > G.curBet) out.add(to); };
+    if (G.street === 0 && G.curBet <= G.bb) { add(G.bb * 2.5); add(G.bb * 3.5); }
     else { add(G.curBet + (pot + L.toCall) / 2); add(G.curBet + pot + L.toCall); }
     add(L.minTo);
     // オールインは、残りがポットの 3 倍以下のときだけ候補にする（先の賭けを入れない計算は、大きすぎる賭けを高く見積もる）
@@ -396,7 +403,7 @@
   function cpuMove(G) {
     const i = G.toAct, p = G.players[i], L = legal(G), pot = potOf(G), lv = p.level;
     const fold = { type: 'fold' }, passive = L.canCheck ? { type: 'check' } : { type: 'call' };
-    const raiseTo = (frac) => ({ type: 'raise', to: G.curBet + (pot + L.toCall) * frac });
+    const raiseTo = (frac) => ({ type: 'raise', to: nice(G.curBet + (pot + L.toCall) * frac, L) });
     if (lv === 2) {
       const R = analyze(G, i, { iters: 700 });
       const top = R.opts.filter((x) => x.ev >= R.best.ev - 0.04 * pot);   // 期待値の差が小さい手の中で混ぜる（読まれないように）
@@ -420,5 +427,5 @@
     return s < 0.3 && Math.random() < 0.3 ? fold : passive;
   }
 
-  root.Holdem = { RANKS, SUITS, CAT, STREET, cardStr, evaluate, catOf, best5, pfEq, equity, newRange, narrow, boardPct, newGame, startHand, legal, act, analyze, cpuMove, potOf, sizes, canAct, foldRate };
+  root.Holdem = { RANKS, SUITS, CAT, STREET, cardStr, evaluate, catOf, best5, pfEq, equity, newRange, narrow, boardPct, newGame, startHand, legal, act, analyze, cpuMove, potOf, sizes, nice, canAct, foldRate };
 })(typeof window !== 'undefined' ? window : globalThis);
