@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="life.css?v=4">
+<link rel="stylesheet" href="life.css?v=6">
 <link rel="stylesheet" href="../compact.css?v=3">
 </head>
 <body>
@@ -34,15 +34,33 @@
 
     <h2>プリセット</h2>
     <div id="presets" class="presets"></div>
-    <div class="buttons row"><button id="new-rules">新しい法則</button></div>
+    <div class="buttons row" data-need="noscore"><button id="new-rules">新しい法則</button></div>
     <label class="inline idrow">ID <input type="text" id="rid" inputmode="numeric" spellcheck="false"></label>
-    <div id="kinds"></div>
-    <div id="p-G"></div>
+    <section data-need="grad">
+      <h2>ピーク</h2>
+      <p class="note">空いた所をクリックで追加<br>ドラッグ 左右で位置、上下で幅<br>右クリックで削除</p>
+      <canvas id="peaks"></canvas>
+    </section>
+    <section data-need="score">
+      <h2>式</h2>
+      <p class="note">A 大きい方のスコア　a 小さい方　r 距離</p>
+      <label class="inline fx"><span>引力</span><input type="text" id="f-att" maxlength="80" spellcheck="false" autocomplete="off"></label>
+      <label class="inline fx"><span>斥力</span><input type="text" id="f-rep" maxlength="80" spellcheck="false" autocomplete="off"></label>
+      <label class="inline fx"><span>減衰</span><input type="text" id="f-dec" maxlength="80" spellcheck="false" autocomplete="off"></label>
+      <p id="f-msg" class="note"></p>
+      <div id="p-k"></div>
+      <div class="fplots">
+        <figure><figcaption>引力 − 斥力（スコアの組）</figcaption><canvas id="fmap"></canvas></figure>
+        <figure><figcaption>減衰（距離 r）</figcaption><canvas id="fdec"></canvas></figure>
+      </div>
+    </section>
+    <div id="kinds" data-need="nograd"></div>
+    <div id="p-G" data-need="nograd"></div>
     <div id="sys-box" hidden>
       <p class="note">型をクリックで変更</p>
       <div id="systems"></div>
     </div>
-    <div id="p-timer"></div>
+    <div id="p-timer" data-need="noscore"></div>
 
     <section data-need="energy">
       <h2>光</h2>
@@ -55,16 +73,20 @@
     <div id="p-mu"></div>
     <div id="p-T"></div>
 
-    <h2>法則</h2>
-    <p class="note">マスをクリックで変更</p>
-    <h3>引力と斥力</h3>
-    <p class="note">行 → 列　<span class="g">■</span> 近づく　<span class="r">■</span> 離れる</p>
-    <div id="matrix" class="grid"></div>
-    <h3>結合</h3>
-    <p class="note">● 結合する組</p>
-    <div id="gbond" class="grid"></div>
-    <h3>種類ごとの性質</h3>
-    <div id="props"></div>
+    <section data-need="noscore">
+      <h2>法則</h2>
+      <p class="note">マスをクリックで変更</p>
+      <h3>引力と斥力</h3>
+      <p class="note">行 → 列　<span class="g">■</span> 近づく　<span class="r">■</span> 離れる</p>
+      <div id="matrix" class="grid"></div>
+    </section>
+    <section data-need="nograd">
+      <h3>結合</h3>
+      <p class="note">● 結合する組</p>
+      <div id="gbond" class="grid"></div>
+      <h3>種類ごとの性質</h3>
+      <div id="props"></div>
+    </section>
     <section data-need="meta">
       <h3>消す</h3>
       <p class="note">行 が 列 を消す</p>
@@ -85,8 +107,8 @@
     <h2>粒子と表示</h2>
     <div id="p-N"></div>
     <div id="p-speed"></div>
-    <label class="check"><input type="checkbox" id="show-bonds"> 結合の線 <kbd>B</kbd></label>
-    <label class="check"><input type="checkbox" id="show-clus"> かたまり <kbd>K</kbd></label>
+    <label class="check" data-need="nograd"><input type="checkbox" id="show-bonds"> 結合の線 <kbd>B</kbd></label>
+    <label class="check" data-need="nograd"><input type="checkbox" id="show-clus"> かたまり <kbd>K</kbd></label>
 
     <p class="keys"><kbd>Space</kbd> 一時停止　<kbd>R</kbd> 最初から　<kbd>N</kbd> 新しい法則　<kbd>H</kbd> 設定<br>
     ホイール 拡大・縮小　右ドラッグ 移動<br>左ドラッグ かき混ぜ　クリック かたまりを調べる</p>
@@ -112,6 +134,21 @@
       <dt>温度</dt><dd>粒子がランダムに揺れる強さ。</dd>
       <dt>法則の変化</dt><dd>決めた時間ごとに、法則が別のものに変わる。</dd>
       <dt>ID</dt><dd>法則と設定を表す番号。入力すると同じ法則で始まる。粒子の配置は毎回変わる。</dd>
+      <div data-need="grad">
+        <dt>グラデーション</dt><dd>種類が 0〜1 の数になるモード。0 は青、0.5 は白、1 は赤。粒子の種類はランダム。結合はしない。</dd>
+        <dt>ピーク</dt><dd>種類の軸に置くガウス分布。名前は A、B、C…。引力と斥力の表はピークどうしで決める。</dd>
+        <dt>幅</dt><dd>ピークのガウス分布の標準偏差。頂点が高いほど細い。0.01〜0.5。</dd>
+        <dt>割合</dt><dd>粒子が持つ各ピークの要素。その種類での各ピークのガウス分布の値を、合計 1 になるように割ったもの。粒子をクリックで表示。</dd>
+        <dt>種類どうしの力</dt><dd>種類 a が種類 b から受ける強さ ＝ Σ（a の k の割合）×（表の k → l）×（b の l の割合）。</dd>
+      </div>
+      <div data-need="score">
+        <dt>スコア</dt><dd>粒子ごとの 0〜1 の数。0 は青、0.5 は白、1 は赤。粒子のスコアはランダム。結合はしない。</dd>
+        <dt>A と a</dt><dd>2 粒子のスコアの大きい方が A、小さい方が a。</dd>
+        <dt>引力と斥力（スコア）</dt><dd>A と a の式。2 粒子は互いに（引力 − 斥力）×減衰 の強さで近づく。負なら離れる。2 粒子が受ける力は同じ大きさで逆向き。</dd>
+        <dt>減衰</dt><dd>距離 r の式。r が 0.3 より近いと共通の反発だけが働き、1 より遠いと力はない。</dd>
+        <dt>強さ</dt><dd>力の大きさ。引力 − 斥力 はいちばん大きい組を 1、減衰は r = 0.3〜1 でいちばん大きい所を 1 にそろえ、強さをかける。</dd>
+        <dt>式に使えるもの</dt><dd>数、A、a、r、+ − * / ^（べき）、かっこ、pi、e、sin cos tan exp log sqrt abs tanh min max pow。かけ算の * は省略できる（2A、2pi r）。</dd>
+      </div>
       <div data-need="energy">
         <dt>内部エネルギー</dt><dd>粒子がためているエネルギー。光を吸うと増え、引力と斥力で動くと減る。明るい粒子ほど多い。</dd>
         <dt>光</dt><dd>内部エネルギーの源。黄色い場所ほど明るい。</dd>
@@ -148,8 +185,8 @@
 </aside>
 <button id="show" class="show-panel" hidden>設定</button>
 
-<script src="sim.js?v=6"></script>
-<script src="main.js?v=7"></script>
+<script src="sim.js?v=9"></script>
+<script src="main.js?v=10"></script>
 <script src="../hud.js"></script>
 </body>
 </html>
