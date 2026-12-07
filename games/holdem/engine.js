@@ -360,7 +360,9 @@
     else res.opts.push({ type: 'call', to: p.bet + L.toCall, ev: E * (pot + L.toCall) - L.toCall });
     if (L.canRaise && !o.noRaise) {
       const dead = p.hole.concat(G.board);
-      for (const to of sizes(G, L, p)) {
+      const list = sizes(G, L, p);   // o.extra: ほかに調べる額（あなたが選んだ額など）
+      for (const t of o.extra || []) if (t > G.curBet && t >= L.minTo && t <= L.maxTo && !list.includes(t)) list.push(t);
+      for (const to of list.sort((a, b) => a - b)) {
         const X = to - p.bet;
         const hw = (p.range || newRange()).slice();   // この額を出したあとの、相手から見たこちらの範囲
         narrow(hw, to === L.maxTo ? 'allin' : L.bet ? 'bet' : 'raise', G.street, G.board, G.raises + 1);
@@ -393,9 +395,9 @@
         res.opts.push({ type: 'raise', to, ev, pf: pfAll, allin: to === L.maxTo });
       }
     }
-    let b = res.opts[0];
-    for (const x of res.opts) if (x.ev > b.ev + 1e-9) b = x;
-    res.best = b;
+    // 整数に丸めた期待値が同じなら、フォールド → チェック・コール → 小さい額の順に優先
+    const top = Math.max(...res.opts.map((x) => Math.round(x.ev)));
+    res.best = res.opts.find((x) => Math.round(x.ev) === top);
     return res;
   }
 

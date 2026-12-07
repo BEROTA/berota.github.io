@@ -143,6 +143,9 @@ table.ev th { font-weight: normal; color: var(--muted); text-align: left; }
 table.ev td, table.ev th { padding: 0 4px; white-space: nowrap; }
 table.ev .n { text-align: right; }
 table.ev tr.best td { color: var(--gold); }
+table.ev tr.mine td { background: rgba(255, 255, 255, 0.08); }
+#assist .ok, #assist .bt { color: var(--gold); font-weight: normal; }
+#assist .ng { color: #ff9a8a; }
 table.ev tr.pick { cursor: pointer; }
 table.ev tr.pick:hover td { background: var(--hi); }
 .logbox { display: flex; flex: 1 1 0; min-height: 0; }
