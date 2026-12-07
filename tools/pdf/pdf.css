@@ -1,26 +1,22 @@
-main.tool { max-width: 1240px; padding-top: 20px; padding-bottom: 40px; }
+main.tool { max-width: 1240px; padding-top: 10px; padding-bottom: 32px; }
 body.selon main.tool { padding-bottom: 96px; }
 /* 一覧と設定を横に並べる。設定は画面に残る */
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; align-items: start; }
 .pane { min-width: 0; }
 body:not(.has) .need { display: none; }
 body:not(.has):not(.hist) .histg { display: none; }
-.back { color: var(--green); text-decoration: none; }
-.back:hover { text-decoration: underline; }
-.tool h1 { margin: 8px 0 4px; font-size: 32px; letter-spacing: 0.04em; text-shadow: 3px 3px 0 var(--gold-dark), 5px 5px 0 var(--edge); }
-.tool .lead { margin: 0 0 12px; color: var(--muted); }
 a { color: var(--green); }
 
 button, .btn {
   display: inline-block;
-  padding: 3px 12px;
+  padding: 1px 9px;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--text);
   cursor: pointer;
   background: var(--panel);
-  border: 3px solid var(--edge);
+  border: 2px solid var(--edge);
   box-shadow: inset 2px 2px 0 var(--hi), 2px 2px 0 var(--edge);
   user-select: none;
 }
@@ -38,17 +34,35 @@ button.on { color: var(--edge); background: var(--green); box-shadow: inset 2px 
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  padding: 10px 12px;
+  gap: 6px 12px;
+  padding: 6px 8px;
   background: rgba(20, 22, 43, 0.96);
-  border: 3px solid var(--edge);
-  box-shadow: 4px 4px 0 var(--edge);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
 }
-.group { display: flex; flex-wrap: wrap; gap: 6px; }
-.status { flex-basis: 100%; display: flex; gap: 14px; margin: 0; font-size: 13px; color: var(--muted); }
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.status { display: flex; gap: 12px; margin: 0 0 0 auto; font-size: 12px; color: var(--muted); }
 .status:empty, .status:not(:has(span:not(:empty))) { display: none; }
 .status .count { color: var(--gold); }
 .status .err { color: #ff7b7b; }
+
+.pick { display: flex; align-items: center; gap: 5px; margin-right: 2px; font-size: 13px; }
+.pick input { width: 90px; }
+/* ほかの形式の保存: 押すと下に開く */
+.menu { position: relative; }
+.menu summary { list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary { display: inline-block; padding: 1px 9px; font-size: 13px; line-height: 1.6; cursor: pointer; background: var(--panel); border: 2px solid var(--edge); box-shadow: inset 2px 2px 0 var(--hi), 2px 2px 0 var(--edge); user-select: none; }
+.menu summary::after { content: ' ▾'; color: var(--muted); }
+.menu summary:hover { background: var(--hi); }
+.menu .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 8; display: grid; gap: 4px; padding: 6px; white-space: nowrap; background: var(--bg); border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--edge); }
+/* ファイルが 2 つ以上のとき: 名前と色、押すとそのファイルの全ページを選択 */
+.files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.files[hidden] { display: none; }
+.files button { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0 8px; font-size: 12px; }
+.files i { flex: none; width: 11px; height: 11px; border: 2px solid var(--edge); }
+.files span { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files small { font-size: 12px; color: var(--muted); }
 
 /* 選んだページの操作: 選んだときだけ画面の下に出る */
 .selbar {
@@ -75,34 +89,51 @@ button.on { color: var(--edge); background: var(--green); box-shadow: inset 2px 
 
 .drop {
   position: relative;
-  min-height: 260px;
-  margin: 14px 0;
-  padding: 12px;
+  min-height: 200px;
+  margin: 8px 0;
+  padding: 8px;
   background: rgba(11, 12, 26, 0.6);
   border: 3px dashed var(--hi);
 }
 .drop.over { border-color: var(--gold); background: rgba(255, 204, 77, 0.06); }
 .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); pointer-events: none; }
 .empty[hidden] { display: none; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 6px 6px 4px;
+  padding: 4px 4px 2px;
   background: var(--card);
-  border: 3px solid var(--edge);
-  box-shadow: 3px 3px 0 var(--edge);
+  border: 2px solid var(--edge);
+  box-shadow: 2px 2px 0 var(--edge);
   cursor: pointer;
   user-select: none;
 }
 .card.sel { outline: 3px solid var(--gold); outline-offset: -1px; background: #2a2d58; }
 .card.ghost { opacity: 0.35; }
 .card canvas { display: block; width: 100%; height: auto; margin: auto 0; background: #fff; box-shadow: 0 0 0 1px #000; }
-.card .cap { display: flex; justify-content: space-between; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.card .cap { display: flex; justify-content: space-between; gap: 6px; margin-top: 2px; font-size: 11px; color: var(--muted); }
 .card .cap b { font-weight: normal; color: var(--gold); }
 .card .cap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card .mark { position: absolute; left: 10px; top: 10px; padding: 0 5px; font-size: 11px; color: var(--edge); background: var(--green); }
+.card .mark { position: absolute; left: 32px; top: 9px; padding: 0 5px; font-size: 11px; color: var(--edge); background: var(--green); }
+/* 押して選ぶことがわかる四角。選ぶと金色に ✓ */
+.card .chk {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  font: bold 14px/1 system-ui, sans-serif;
+  color: transparent;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid var(--edge);
+  pointer-events: none;
+}
+.card.sel .chk { color: var(--edge); background: var(--gold); }
+.card:not(.sel):hover .chk { color: #b0b0c0; }
 .handle {
   position: absolute;
   right: 4px;
@@ -122,23 +153,31 @@ button.on { color: var(--edge); background: var(--green); box-shadow: inset 2px 
 /* マウスはカード全体をドラッグできるので、⠿ は指で触る端末だけ */
 @media (hover: hover) and (pointer: fine) { .handle { display: none; } }
 
-.opts { display: grid; gap: 10px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
-.opts details { padding: 6px 12px; background: var(--panel); border: 3px solid var(--edge); box-shadow: 3px 3px 0 var(--edge); }
-.opts summary { cursor: pointer; color: var(--gold); }
-.form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 0 6px; font-size: 14px; }
-.form label, .props label { display: flex; align-items: center; gap: 6px; }
-.form label.wide, .props label.wide { flex-basis: 100%; }
-.form label.wide input { flex: 1; }
+.opts { display: grid; gap: 6px; position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow: auto; }
+.opts details { padding: 3px 10px; background: var(--panel); border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--edge); }
+.opts summary { cursor: pointer; font-size: 14px; color: var(--gold); }
+/* 付ける・付けないは見出しの中。開かなくても状態が見える */
+.opts summary .sw { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.opts summary .sw input { margin: 0; }
+/* 設定は 名前 | 値 の 2 列 */
+.form { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 5px 10px; padding: 6px 0 5px; font-size: 13px; }
+.form label { display: contents; }
+.form label.check { display: flex; grid-column: 1 / -1; align-items: center; gap: 6px; }
+.form > button { grid-column: 1 / -1; justify-self: start; }
+.form input[type=text], .form select { width: 100%; min-width: 0; }
+.form input[type=range] { width: 100%; }
+.props label { display: flex; align-items: center; gap: 6px; }
+.props label.wide { flex-basis: 100%; }
 input[type=text], input[type=number], select, textarea {
-  padding: 3px 6px;
-  font: 15px system-ui, sans-serif;
+  padding: 2px 5px;
+  font: 13px system-ui, sans-serif;
   color: var(--text);
   background: var(--edge);
   border: 2px solid var(--hi);
 }
-input[type=number] { width: 72px; }
-input[type=color] { width: 40px; height: 28px; padding: 0; background: none; border: 2px solid var(--hi); }
-.words { margin: 8px 0; font-size: 14px; line-height: 1.7; }
+input[type=number] { width: 64px; }
+input[type=color] { width: 40px; height: 24px; padding: 0; background: none; border: 2px solid var(--hi); }
+.words { margin: 6px 0; font-size: 13px; line-height: 1.6; }
 .words dt { color: var(--gold); }
 .words dd { margin: 0 0 6px 1em; color: var(--text); }
 
@@ -167,16 +206,23 @@ input[type=color] { width: 40px; height: 28px; padding: 0; background: none; bor
 .props textarea { width: 100%; resize: vertical; }
 .hint { margin: 0; color: var(--muted); }
 
+/* 狭い画面: 設定はボタンの下に横並び、開いた項目だけ全幅 */
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
-  .opts { position: static; max-height: none; overflow: visible; }
+  .layout { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .pane { display: contents; }
+  .bar { order: 1; }
+  .opts { order: 2; display: flex; flex-wrap: wrap; position: static; max-height: none; overflow: visible; margin-top: 8px; }
+  .opts details[open] { flex-basis: 100%; }
+  .files { order: 3; }
+  .drop { order: 4; }
 }
 @media (max-width: 760px) {
-  .tool h1 { font-size: 26px; }
+  .tool h1 { font-size: 20px; }
   .selbar { bottom: 0; width: auto; max-width: none; padding: 8px; border-width: 3px 0 0; }
-  .bar { position: static; gap: 6px 10px; padding: 8px; }
-  button, .btn { padding: 2px 9px; font-size: 13px; }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .bar { position: static; gap: 5px 8px; padding: 6px; }
+  .pick input { width: 80px; }
+  button, .btn, .menu summary { padding: 1px 7px; font-size: 12.5px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
   .ebody { flex-direction: column; }
   .props { width: auto; max-height: 34vh; border-left: 0; border-top: 3px solid var(--edge); }
   .stage { padding: 8px; }

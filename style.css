@@ -17,38 +17,46 @@ body {
   margin: 0;
   font-family: "DotGothic16", system-ui, sans-serif;
   color: var(--text);
-  line-height: 1.8;
+  line-height: 1.6;
   background-color: var(--bg);
   /* pixel stars */
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' shape-rendering='crispEdges'><rect x='8' y='12' width='2' height='2' fill='%23ffffff' opacity='.7'/><rect x='52' y='6' width='2' height='2' fill='%23ffcc4d' opacity='.6'/><rect x='80' y='40' width='2' height='2' fill='%23ffffff' opacity='.5'/><rect x='30' y='58' width='2' height='2' fill='%23ffffff' opacity='.4'/><rect x='66' y='82' width='2' height='2' fill='%235fd38d' opacity='.5'/><rect x='14' y='88' width='2' height='2' fill='%23ffffff' opacity='.3'/></svg>");
 }
 
+/* 顔と名前を 1 行、その下にメニュー */
 .hero {
-  text-align: center;
-  padding: 48px 16px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 18px 16px 4px;
 }
 
 .emblem {
+  width: 56px;
+  height: 56px;
   image-rendering: pixelated;
-  filter: drop-shadow(6px 6px 0 var(--edge));
+  filter: drop-shadow(4px 4px 0 var(--edge));
 }
 
 h1 {
-  margin: 16px 0 8px;
-  font-size: clamp(48px, 13vw, 104px);
+  margin: 0;
+  font-size: clamp(36px, 10vw, 60px);
   font-weight: normal;
   letter-spacing: 0.08em;
   line-height: 1.1;
   color: var(--gold);
-  text-shadow: 4px 4px 0 var(--gold-dark), 8px 8px 0 var(--edge);
+  text-shadow: 3px 3px 0 var(--gold-dark), 5px 5px 0 var(--edge);
 }
 
 nav {
   display: flex;
+  flex-basis: 100%;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 nav a, .game {
@@ -57,43 +65,46 @@ nav a, .game {
 }
 
 nav a {
-  padding: 4px 14px;
+  padding: 1px 10px;
+  font-size: 14px;
   background: var(--panel);
-  border: 3px solid var(--edge);
-  box-shadow: inset 3px 3px 0 var(--hi), 4px 4px 0 var(--edge);
+  border: 2px solid var(--edge);
+  box-shadow: inset 2px 2px 0 var(--hi), 3px 3px 0 var(--edge);
 }
 
 nav a:hover, nav a:focus-visible {
   background: var(--hi);
   transform: translate(-2px, -2px);
-  box-shadow: inset 3px 3px 0 #545bb0, 6px 6px 0 var(--edge);
+  box-shadow: inset 2px 2px 0 #545bb0, 5px 5px 0 var(--edge);
   outline: none;
 }
 
 main {
-  max-width: 800px;
+  max-width: 1000px;
   margin: 0 auto;
   padding: 0 16px;
 }
 
 .panel {
-  margin: 32px 0;
-  padding: 20px 24px 24px;
+  margin: 16px 0;
+  padding: 10px 14px 14px;
   background: var(--panel);
-  border: 4px solid var(--edge);
-  box-shadow: inset 4px 4px 0 var(--hi), inset -4px -4px 0 rgba(0, 0, 0, 0.35), 8px 8px 0 var(--edge);
+  border: 3px solid var(--edge);
+  box-shadow: inset 3px 3px 0 var(--hi), inset -3px -3px 0 rgba(0, 0, 0, 0.35), 5px 5px 0 var(--edge);
 }
+
+.panel > p { margin: 0 0 8px; font-size: 14px; }
 
 h2 {
   display: inline-block;
-  margin: 0 0 12px;
-  padding: 0 12px;
-  font-size: 22px;
+  margin: 0 0 8px;
+  padding: 0 8px;
+  font-size: 17px;
   font-weight: normal;
   color: var(--edge);
   background: var(--green);
-  border: 3px solid var(--edge);
-  box-shadow: 4px 4px 0 var(--edge);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
 }
 
 h3 {
@@ -126,26 +137,26 @@ h3 {
 
 .games {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
 }
 
 .game {
   display: block;
-  padding: 10px;
+  padding: 6px;
   background: var(--card);
-  border: 3px solid var(--edge);
-  box-shadow: 4px 4px 0 var(--edge);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
 }
 
 a.game:hover, a.game:focus-visible {
   transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--edge);
+  box-shadow: 5px 5px 0 var(--edge);
   outline: 2px solid var(--gold);
 }
 
-.game h3 { margin: 8px 0 0; }
-.game p { margin: 0; font-size: 14px; color: var(--muted); }
+.game h3 { margin: 4px 0 0; font-size: 15px; line-height: 1.4; }
+.game p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
 
 .thumb {
   display: grid;
@@ -154,7 +165,7 @@ a.game:hover, a.game:focus-visible {
   overflow: hidden;
   font-size: 40px;
   color: var(--gold);
-  border: 3px solid var(--edge);
+  border: 2px solid var(--edge);
   background: repeating-conic-gradient(#2c2f5c 0 25%, #262950 0 50%) 0 0 / 16px 16px;
 }
 
@@ -167,8 +178,15 @@ a.game:hover, a.game:focus-visible {
 
 .soon { opacity: 0.75; }
 
+/* ツールの見出し: 戻るリンク・名前・説明を 1 行 */
+.thead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 8px; }
+.back { color: var(--green); text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.tool h1 { margin: 0; font-size: 22px; letter-spacing: 0.04em; text-shadow: 2px 2px 0 var(--gold-dark), 3px 3px 0 var(--edge); }
+.tool .lead { font-size: 12px; color: var(--muted); }
+
 footer {
-  padding: 24px 16px 40px;
+  padding: 16px 16px 28px;
   text-align: center;
   color: var(--muted);
 }

@@ -45,6 +45,7 @@ function updButtons() {
   for (const id of ['rotL', 'rotR', 'dup', 'del']) $(id).disabled = busy || !hs;
   for (const id of ['saveAll', 'saveSplit', 'savePng', 'selAll', 'edit']) $(id).disabled = busy || !has;
   $('saveSel').disabled = busy || !hs;
+  $('selClear').disabled = busy || !hs;
   $('undo').disabled = busy || !undoSt.length;
   $('redo').disabled = busy || !redoSt.length;
   $('empty').hidden = has;
@@ -54,8 +55,12 @@ function updButtons() {
   document.body.classList.toggle('selon', hs);
   $('selbar').hidden = !hs;
   $('selN').textContent = `${sel.size} ページ選択`;
-  $('saveSel').textContent = `${sel.size} ページを保存`;
+  $('saveSel').textContent = `${sel.size} ページを抽出`;
   $('count').textContent = has ? `${pages.length} ページ` : '';
+  $('openL').textContent = has ? '追加' : '開く';
+  $('pick').disabled = busy || !has;
+  // the box shows the selection as numbers, except while it is being typed in
+  if (document.activeElement !== $('range')) $('range').value = fmtPages(selIdx());
 }
 
 // ---------------------------------------------------------------- frames
@@ -256,7 +261,9 @@ async function addFiles(files) {
   if (busy || !files.length) return;
   setBusy(true);
   remember();
-  let at = pages.length, n = 0, bad = [];
+  // added pages go after the selected pages (at the end without a selection) and become the selection
+  const s = selected(), after = s.length ? pages.indexOf(s[s.length - 1]) + 1 : 0, at0 = after || pages.length;
+  let at = at0, n = 0, bad = [];
   for (const f of files) {
     status(`読み込み中　${f.name}`);
     try {
@@ -271,9 +278,11 @@ async function addFiles(files) {
     }
   }
   if (!n) undoSt.pop();
+  if (n && after) sel = new Set(pages.slice(at0, at0 + n).map((p) => p.key));
   setBusy(false);
   renderGrid();
-  status(bad.length ? (n ? `${n} ページを追加　` : '') + 'エラー：' + bad.join('　') : `${n} ページを追加`, bad.length > 0);
+  const done = after && n ? `${n} ページを ${after} ページ目の後ろに追加` : `${n} ページを追加`;
+  status(bad.length ? (n ? done + '　' : '') + 'エラー：' + bad.join('　') : done, bad.length > 0);
 }
 
 // ---------------------------------------------------------------- thumbnails
@@ -315,6 +324,28 @@ const io = new IntersectionObserver((ents) => {
 // ---------------------------------------------------------------- grid
 const grid = $('grid');
 const SRC_COL = ['#5ac8ff', '#ff9a3c', '#6ee06e', '#c77dff', '#ff5a5a', '#ffd23f'];
+const srcColor = (s) => SRC_COL[sources.filter((x) => !x.gen).indexOf(s) % SRC_COL.length];
+// opened files (not images or blanks) that still have pages in the list
+const usedFiles = () => sources.filter((s) => !s.gen && pages.some((p) => p.src === s));
+function renderFiles() {
+  const el = $('files'), files = usedFiles();
+  el.textContent = '';
+  el.hidden = files.length < 2;
+  if (el.hidden) return;
+  for (const s of files) {
+    const keys = pages.filter((p) => p.src === s).map((p) => p.key), b = document.createElement('button');
+    b.innerHTML = '<i></i><span></span><small></small>';
+    b.querySelector('i').style.background = srcColor(s);
+    b.querySelector('span').textContent = s.name;
+    b.querySelector('small').textContent = `${keys.length} ページ`;
+    b.title = 'このファイルの全ページを選択（Shift・Ctrl で追加）';
+    b.addEventListener('click', (e) => {
+      if (e.shiftKey || e.ctrlKey || e.metaKey) for (const k of keys) sel.add(k); else sel = new Set(keys);
+      lastClick = null; markSel();
+    });
+    el.appendChild(b);
+  }
+}
 function drawCard(card) {
   const p = card._page;
   composite(card._cv, p, pages.indexOf(p), p.src.thumbs.get(p.idx), thumbScale(pageInfo(p)), true);
@@ -323,6 +354,7 @@ function drawCard(card) {
 function renderGrid() {
   io.disconnect();
   grid.textContent = '';
+  const multi = usedFiles().length > 1;
   pages.forEach((p, n) => {
     const card = document.createElement('div');
     card.className = 'card' + (sel.has(p.key) ? ' sel' : '');
@@ -336,15 +368,18 @@ function renderGrid() {
     nm.textContent = p.src.gen ? p.src.name : `${p.src.name} ${p.idx + 1}`;
     nm.title = p.src.name;
     // ファイルが 2 つ以上なら、ファイルごとの色の線で元のファイルを見分ける
-    if (sources.filter((s) => !s.gen).length > 1 && !p.src.gen) card.style.borderBottom = '6px solid ' + SRC_COL[sources.filter((s) => !s.gen).indexOf(p.src) % SRC_COL.length];
+    if (multi && !p.src.gen) card.style.borderBottom = '6px solid ' + srcColor(p.src);
     const h = document.createElement('div');
     h.className = 'handle'; h.textContent = '⠿'; h.title = 'ドラッグで並べ替え';
-    card.append(cv, cap, h);
+    const ck = document.createElement('div');
+    ck.className = 'chk'; ck.textContent = '✓';
+    card.append(cv, cap, h, ck);
     if (p.items.length) { const m = document.createElement('div'); m.className = 'mark'; m.textContent = '書込'; card.appendChild(m); }
     grid.appendChild(card);
     drawCard(card);
     io.observe(card);
   });
+  renderFiles();
   updButtons();
 }
 function redrawCards() { for (const c of grid.querySelectorAll('.card')) drawCard(c); }
@@ -366,8 +401,8 @@ window.addEventListener('pointermove', (e) => {
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
     press.drag = true;
     const key = press.card._page.key;
-    if (!sel.has(key)) { sel = new Set([key]); markSel(); }
-    for (const c of grid.querySelectorAll('.card')) if (sel.has(c._page.key)) c.classList.add('ghost');
+    press.moving = sel.has(key) ? new Set(sel) : new Set([key]);
+    for (const c of grid.querySelectorAll('.card')) if (press.moving.has(c._page.key)) c.classList.add('ghost');
     press.mark = document.createElement('div'); press.mark.className = 'insert'; $('drop').appendChild(press.mark);
   }
   if (e.clientY < 70) window.scrollBy(0, -12); else if (e.clientY > innerHeight - 50) window.scrollBy(0, 12);
@@ -401,21 +436,19 @@ window.addEventListener('pointerup', (e) => {
   if (pr.drag) {
     pr.mark.remove();
     for (const c of grid.querySelectorAll('.ghost')) c.classList.remove('ghost');
-    const at = pr.at ?? pages.length;
-    const moving = pages.filter((p) => sel.has(p.key)), before = pages.slice(0, at).filter((p) => !sel.has(p.key)).length;
-    const rest = pages.filter((p) => !sel.has(p.key));
+    const at = pr.at ?? pages.length, mv = pr.moving;
+    const moving = pages.filter((p) => mv.has(p.key)), before = pages.slice(0, at).filter((p) => !mv.has(p.key)).length;
+    const rest = pages.filter((p) => !mv.has(p.key));
     const next = [...rest.slice(0, before), ...moving, ...rest.slice(before)];
     if (next.some((p, i) => p !== pages[i])) { remember(); pages = next; renderGrid(); }
     return;
   }
   if (pr.onHandle) return;
-  // click
-  const key = pr.card._page.key;
-  if (e.shiftKey && lastClick != null) {
-    const a = pages.findIndex((p) => p.key === lastClick), b = pages.findIndex((p) => p.key === key);
-    if (a >= 0) { if (!(e.ctrlKey || e.metaKey)) sel.clear(); for (let i = Math.min(a, b); i <= Math.max(a, b); i++) sel.add(pages[i].key); }
-  } else if (e.ctrlKey || e.metaKey) { sel.has(key) ? sel.delete(key) : sel.add(key); lastClick = key; }
-  else { sel = new Set([key]); lastClick = key; }
+  // click: each click selects or unselects the page; Shift adds the pages from the last clicked one
+  const key = pr.card._page.key, a = pages.findIndex((p) => p.key === lastClick), b = pages.findIndex((p) => p.key === key);
+  if (e.shiftKey && a >= 0) for (let i = Math.min(a, b); i <= Math.max(a, b); i++) sel.add(pages[i].key);
+  else sel.has(key) ? sel.delete(key) : sel.add(key);
+  lastClick = key;
   markSel();
 });
 window.addEventListener('pointercancel', () => {
@@ -423,6 +456,47 @@ window.addEventListener('pointercancel', () => {
   press = null;
 });
 grid.addEventListener('dblclick', (e) => { const card = e.target.closest('.card'); if (card) openEditor(pages.indexOf(card._page)); });
+
+// ---------------------------------------------------------------- page numbers as text: "1-3, 5, 8-"
+const selIdx = () => pages.reduce((a, p, i) => (sel.has(p.key) && a.push(i), a), []);
+// sorted 0-based indices -> "1-3, 5"
+function fmtPages(idx) {
+  const out = [];
+  for (let i = 0; i < idx.length; i++) {
+    let j = i;
+    while (j + 1 < idx.length && idx[j + 1] === idx[j] + 1) j++;
+    out.push(j > i ? `${idx[i] + 1}-${idx[j] + 1}` : `${idx[i] + 1}`);
+    i = j;
+  }
+  return out.join(', ');
+}
+// "1-3, 5, 8-" -> sorted 0-based indices of a list of N pages, or an error message
+function parsePages(text, N) {
+  const s = text.normalize('NFKC').replace(/[〜~ー−–—‐]/g, '-').replace(/\s*-\s*/g, '-').trim();
+  if (!s) return { err: 'ページ番号を入れてください。例 1-3, 5, 8-' };
+  const set = new Set();
+  for (const t of s.split(/[,、;\s]+/).filter(Boolean)) {
+    let m = /^(\d+)$/.exec(t), a, b;
+    if (m) a = b = +m[1];
+    else if ((m = /^(\d*)-(\d*)$/.exec(t)) && (m[1] || m[2])) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : N; }
+    else return { err: `「${t}」はページ番号として読めません。1-3, 5, 8- の形で入れてください` };
+    if (a > b) [a, b] = [b, a];
+    if (a < 1 || b > N) return { err: `ページは 1〜${N} で指定してください。「${t}」は範囲外` };
+    for (let i = a; i <= b; i++) set.add(i - 1);
+  }
+  return { idx: [...set].sort((x, y) => x - y) };
+}
+function pickPages() {
+  if (!pages.length) return;
+  const r = parsePages($('range').value, pages.length);
+  if (r.err) { status('エラー：' + r.err, true); return; }
+  status('');
+  sel = new Set(r.idx.map((i) => pages[i].key));
+  lastClick = null;
+  markSel();
+  const c = grid.children[r.idx[0]];
+  if (c) c.scrollIntoView({ block: 'nearest' });
+}
 
 // ---------------------------------------------------------------- page operations
 const selected = () => pages.filter((p) => sel.has(p.key));
@@ -625,8 +699,8 @@ $('saveAll').addEventListener('click', () => run('書き出し中', async (prog)
   status(`保存　${pages.length} ページ　${mb(b.length)}`);
 }));
 $('saveSel').addEventListener('click', () => run('書き出し中', async (prog) => {
-  const list = selected(), b = await finalBytes(list, prog);
-  download(`${baseName()}_selected.pdf`, b, 'application/pdf');
+  const list = selected(), b = await finalBytes(list, prog), tag = fmtPages(selIdx()).replace(/, /g, '_');
+  download(`${baseName()}_${tag.length <= 40 ? 'p' + tag : 'selected'}.pdf`, b, 'application/pdf');
   status(`保存　${list.length} ページ　${mb(b.length)}`);
 }));
 $('saveSplit').addEventListener('click', () => run('分割中', async (prog) => {
@@ -841,6 +915,13 @@ $('file').addEventListener('change', (e) => { const f = [...e.target.files]; e.t
 $('blank').addEventListener('click', addBlank);
 $('selAll').addEventListener('click', () => { sel = new Set(pages.map((p) => p.key)); markSel(); });
 $('selNone').addEventListener('click', () => { sel.clear(); markSel(); });
+$('selClear').addEventListener('click', () => { sel.clear(); markSel(); });
+$('pick').addEventListener('click', pickPages);
+// the "ほかの形式" menu closes after a choice or a press outside it
+const more = $('more');
+for (const id of ['saveSplit', 'savePng']) $(id).addEventListener('click', () => { more.open = false; });
+document.addEventListener('pointerdown', (e) => { if (more.open && !more.contains(e.target)) more.open = false; });
+$('range').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pickPages(); } });
 $('rotL').addEventListener('click', () => rotate(-90));
 $('rotR').addEventListener('click', () => rotate(90));
 $('dup').addEventListener('click', duplicate);
@@ -875,5 +956,5 @@ window.addEventListener('keydown', (e) => {
 
 updButtons();
 if (/[?&]debug\b/.test(location.search)) {
-  window.__pdf = { get pages() { return pages; }, sources, addFiles, build, rasterize, pngPages, zip, crc32, openEditor, closeEditor, get ED() { return ED; }, sel: () => sel, setSel: (k) => { sel = new Set(k); markSel(); }, rotate, duplicate, removeSel, addBlank, undo, redo, newItem, fitText, PDFDocument, pdfjs, composite, extras };
+  window.__pdf = { get pages() { return pages; }, sources, addFiles, build, rasterize, pngPages, zip, crc32, openEditor, closeEditor, get ED() { return ED; }, sel: () => sel, setSel: (k) => { sel = new Set(k); markSel(); }, rotate, duplicate, removeSel, addBlank, undo, redo, newItem, fitText, PDFDocument, pdfjs, composite, extras, parsePages, fmtPages };
 }

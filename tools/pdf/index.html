@@ -6,30 +6,35 @@
 <!-- the page may load its own files only; PDFs and images never leave the browser -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PDF 編集 | BEROTA</title>
-<meta name="description" content="PDF の結合、分割、ページの並べ替え・回転・削除、文字や画像の書き込み、ページ番号、透かし。ファイルはこの端末の中だけで処理します。">
+<meta name="description" content="PDF の結合、分割、ページの抽出・並べ替え・回転・削除、文字や画像の書き込み、ページ番号、透かし。ファイルはこの端末の中だけで処理します。">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../style.css">
-<link rel="stylesheet" href="pdf.css?v=8">
+<link rel="stylesheet" href="../../style.css?v=2">
+<link rel="stylesheet" href="pdf.css?v=11">
 </head>
 <body>
 <main class="tool">
-  <a class="back" href="../../#tools">← BEROTA</a>
-  <h1>PDF 編集</h1>
-  <p class="lead">ファイルはこの端末の中だけで処理します。</p>
+  <header class="thead">
+    <a class="back" href="../../#tools">← BEROTA</a>
+    <h1>PDF 編集</h1>
+    <span class="lead">ファイルはこの端末の中だけで処理</span>
+  </header>
 
   <div class="layout">
   <div class="pane">
   <div class="bar" id="bar">
     <div class="group">
-      <label class="btn primary">開く<input id="file" type="file" accept="application/pdf,.pdf,image/*" multiple hidden></label>
+      <label class="btn primary"><span id="openL">開く</span><input id="file" type="file" accept="application/pdf,.pdf,image/*" multiple hidden></label>
       <button id="blank">白紙</button>
+      <button id="edit" class="need">書き込み</button>
     </div>
     <div class="group need">
+      <label class="pick">ページ<input id="range" type="text" placeholder="1-3, 5" autocomplete="off" spellcheck="false"></label>
+      <button id="pick">選択</button>
       <button id="selAll">全選択</button>
-      <button id="edit">書き込み</button>
+      <button id="selClear">全選択解除</button>
     </div>
     <div class="group histg">
       <button id="undo">戻す</button>
@@ -37,11 +42,18 @@
     </div>
     <div class="group save need">
       <button id="saveAll" class="primary">PDF で保存</button>
-      <button id="saveSplit">1 ページずつ（ZIP）</button>
-      <button id="savePng">画像（PNG）</button>
+      <details class="menu" id="more">
+        <summary>ほかの形式</summary>
+        <div class="pop">
+          <button id="saveSplit">1 ページずつ（ZIP）</button>
+          <button id="savePng">画像（PNG）</button>
+        </div>
+      </details>
     </div>
     <p class="status"><span id="count" class="count"></span><span id="status"></span></p>
   </div>
+
+  <div id="files" class="files" hidden></div>
 
   <div id="drop" class="drop">
     <div class="empty" id="empty">PDF や画像をここにドロップ<br>または「開く」</div>
@@ -51,9 +63,8 @@
 
   <div class="opts">
     <details>
-      <summary>ページ番号</summary>
+      <summary><label class="sw"><input type="checkbox" id="pnOn">ページ番号</label></summary>
       <div class="form">
-        <label class="check"><input type="checkbox" id="pnOn"> 付ける</label>
         <label>位置<select id="pnPos">
           <option value="bc">下中央</option><option value="br">下右</option><option value="bl">下左</option>
           <option value="tc">上中央</option><option value="tr">上右</option><option value="tl">上左</option>
@@ -67,10 +78,9 @@
       </div>
     </details>
     <details>
-      <summary>透かし</summary>
+      <summary><label class="sw"><input type="checkbox" id="wmOn">透かし</label></summary>
       <div class="form">
-        <label class="check"><input type="checkbox" id="wmOn"> 付ける</label>
-        <label class="wide">文字<input id="wmText" type="text" value="SAMPLE"></label>
+        <label>文字<input id="wmText" type="text" value="SAMPLE"></label>
         <label>大きさ<input id="wmSize" type="number" value="60" min="8" max="300" step="1"></label>
         <label>濃さ<input id="wmOp" type="range" min="0.05" max="1" step="0.05" value="0.2"></label>
         <label>角度<input id="wmAng" type="number" value="45" min="-90" max="90" step="5"></label>
@@ -80,10 +90,10 @@
     <details>
       <summary>文書の情報</summary>
       <div class="form">
-        <label class="wide">タイトル<input id="mTitle" type="text"></label>
-        <label class="wide">作成者<input id="mAuthor" type="text"></label>
-        <label class="wide">件名<input id="mSubject" type="text"></label>
-        <label class="wide">キーワード<input id="mKeys" type="text"></label>
+        <label>タイトル<input id="mTitle" type="text"></label>
+        <label>作成者<input id="mAuthor" type="text"></label>
+        <label>件名<input id="mSubject" type="text"></label>
+        <label>キーワード<input id="mKeys" type="text"></label>
         <button id="mClear">全部消す</button>
       </div>
     </details>
@@ -103,14 +113,17 @@
     <details>
       <summary>使い方</summary>
       <dl class="words">
-        <dt>開く</dt><dd>PDF と画像（JPEG、PNG など）を何個でも追加。画像は A4 の 1 ページに変換。ドロップでも追加。ファイルが 2 つ以上なら、ページの下の色の線で元のファイルがわかる。</dd>
-        <dt>選択</dt><dd>ページを押して選ぶ。Shift で範囲、Ctrl で追加。スマホは押すたびに切りかえ。</dd>
-        <dt>並べ替え</dt><dd>ページをドラッグ。スマホは右上の ⠿ をドラッグ。選んだページはまとめて移動。</dd>
+        <dt>開く・追加</dt><dd>PDF と画像（JPEG、PNG など）を何個でも追加。2 つ目からは結合。追加の場所は選んだページの後ろ、選んでいなければ最後。画像は A4 の 1 ページに変換。ドロップでも追加。</dd>
+        <dt>選択</dt><dd>ページを押すたびに選択と解除を切りかえ。Shift を押しながらで、前に押したページからまとめて選択。</dd>
+        <dt>ページ番号で選択</dt><dd>「ページ」の欄に 1-3, 5, 8- の形で入れて Enter か「選択」。8- は 8 ページから最後まで。番号はページの下の数字。</dd>
+        <dt>ファイルで選択</dt><dd>ファイルが 2 つ以上なら、一覧の上にファイル名が並ぶ。押すとそのファイルの全ページを選択。色はページの下の線と同じ。</dd>
+        <dt>並べ替え</dt><dd>ページをつかんでドラッグ。スマホは右上の ⠿ をドラッグ。選んだページをつかむと、選んだページがまとめて移動。</dd>
         <dt>白紙</dt><dd>選んだページの後ろに、同じ大きさの白紙を追加。</dd>
         <dt>書き込み</dt><dd>文字、画像、四角をページの上に配置。ページのダブルクリックでも開く。</dd>
         <dt>白塗り</dt><dd>白い四角で元の文字を見えなくする。下の文字はファイルに残り、コピーや検索で読める。消すときは「画像にして軽くする」を付けて保存。</dd>
         <dt>文字の書き方</dt><dd>英数字だけの文字は PDF の文字として書き込み、選択や検索ができる。日本語を含む文字は 300 dpi の画像として書き込む。</dd>
-        <dt>選んだページの操作</dt><dd>ページを選ぶと下にバーが出る。回転、複製、削除、選んだページだけの保存、選択の解除。</dd>
+        <dt>選んだページの操作</dt><dd>ページを選ぶと下にバーが出る。回転、複製、削除、抽出、選択の解除。</dd>
+        <dt>抽出</dt><dd>選んだページだけを一覧の順に 1 つの PDF にして保存。ファイルをまたいで選べば結合にもなる。</dd>
         <dt>保存</dt><dd>「PDF で保存」は全ページ。「1 ページずつ（ZIP）」は 1 ページ 1 ファイルの ZIP。「画像（PNG）」は選んだページ（なければ全ページ）の画像。</dd>
         <dt>画像にして軽くする</dt><dd>全ページを JPEG 画像に置きかえて小さくする。文字は選択や検索ができなくなる。</dd>
         <dt>開けない PDF</dt><dd>パスワードやコピー禁止の設定がある PDF。</dd>
@@ -169,6 +182,6 @@
 </div>
 
 <script src="vendor/pdf-lib.min.js"></script>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

@@ -1,0 +1,37 @@
+/* Shared by every simulator, loaded after the page's own CSS: a compact settings panel.
+   Back link and title share one line, buttons and headings are smaller, and a slider is
+   one row: name | bar | value. */
+#panel { padding: 8px 12px 16px; }
+.back { font-size: 12px; }
+#panel > h1 { display: inline-block; margin: 0 0 0 8px; font-size: 17px; line-height: 1.4; vertical-align: baseline; }
+#panel > .lead { margin: 2px 0 6px; font-size: 12px; line-height: 1.45; }
+.tabs { margin: 4px 0 8px; }
+.buttons, .presets, .tabs { gap: 4px; }
+.buttons.row2 { margin-top: 4px; }
+
+button {
+  padding: 1px 8px;
+  font-size: 13px;
+  border-width: 2px;
+  box-shadow: inset 2px 2px 0 var(--hi), 2px 2px 0 var(--edge);
+}
+.presets button { padding: 0 6px; font-size: 12px; }
+.tabs button.on, .presets button.on, .buttons button.on { box-shadow: inset 2px 2px 0 #a8f0c4, 2px 2px 0 var(--edge); }
+
+h2 { margin: 10px 0 4px; font-size: 14px; }
+
+.param {
+  grid-template-columns: 7.2em minmax(96px, 1fr) minmax(3.8em, auto);
+  align-items: center;
+  gap: 0 6px;
+  margin: 1px 0;
+  font-size: 13px;
+}
+.param > span { grid-column: 1; grid-row: 1; line-height: 1.25; }
+.param > input { grid-column: 2; grid-row: 1; min-width: 0; margin: 4px 0; }
+.param > output { grid-column: 3; grid-row: 1; font-size: 12px; line-height: 1.2; text-align: right; }
+
+.check { margin: 2px 0; font-size: 13px; }
+.note { margin-top: 4px; }
+.keys { margin-top: 10px; line-height: 1.8; }
+.words dt { margin-top: 6px; }
