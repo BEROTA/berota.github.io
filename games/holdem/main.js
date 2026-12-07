@@ -82,7 +82,7 @@
   const tall = matchMedia('(max-width: 640px)');
 
   let G = null, nOpp = 3, level = 1, timer = 0, startStack = STACK, logN = 0, token = 0;
-  let L = null, turnKey = '', touched = false, reviews = [];
+  let L = null, turnKey = '', touched = false, rv = null;   // rv: あとで、最後に選んだ手の評価
 
   // ---------- 表示 ----------
   function render() {
@@ -201,11 +201,11 @@
     : o.type === 'call' ? (L.toCall >= p.stack ? `オールイン ${p.bet + L.toCall}` : `コール ${L.toCall}`)
     : (o.to === L.maxTo ? 'オールイン ' : L.bet ? 'ベット ' : 'レイズ ') + o.to;
   const eqLine = (R) => `<p class="eq">勝率 <b>${pct(R.eq)}</b>${R.toCall > 0 ? `　必要な勝率 <b>${pct(R.need)}</b>` : ''}</p>`;
-  function evTable(R, L, p, mine, pick) {
+  function evTable(R, L, p) {
     let h = '<table class="ev"><tr><th>手</th><th class="n">期待値</th><th class="n">全員降りる</th></tr>';
     for (const o of R.opts) {
-      const cls = [o === R.best && 'best', o === mine && 'mine', pick && o.type === 'raise' && 'pick'].filter(Boolean).join(' ');
-      h += `<tr class="${cls}" data-to="${o.to || ''}"><td>${o === R.best ? '▶ ' : ''}${actName(o, L, p)}${o === mine ? '（あなた）' : ''}</td>` +
+      const cls = [o === R.best && 'best', o.type === 'raise' && 'pick'].filter(Boolean).join(' ');
+      h += `<tr class="${cls}" data-to="${o.to || ''}"><td>${o === R.best ? '▶ ' : ''}${actName(o, L, p)}</td>` +
         `<td class="n">${signed(o.ev)}</td><td class="n">${o.pf != null ? pct(o.pf) : ''}</td></tr>`;
     }
     return h + '</table>';
@@ -226,7 +226,7 @@
   }
 
   function showAssist(R) {
-    $('assist').innerHTML = '<h3>アシスト</h3>' + eqLine(R) + evTable(R, L, G.players[ME], null, true);
+    $('assist').innerHTML = '<h3>アシスト</h3>' + eqLine(R) + evTable(R, L, G.players[ME]);
     const b = R.best;
     $(b.type === 'fold' ? 'bFold' : b.type === 'raise' ? 'bRaise' : 'bCall').classList.add('rec');
     if (b.type === 'raise' && !touched) setAmt(b.to);
@@ -237,27 +237,24 @@
     const snap = structuredClone(G), L0 = H.legal(snap), me = snap.players[ME];
     const act = a.type === 'raise' ? { type: 'raise', to: Math.max(L0.minTo, Math.min(L0.maxTo, Math.round(a.to))) } : { type: a.type };
     const r = { street: snap.street, act, L: L0, p: { bet: me.bet, stack: me.stack }, R: null, mine: null };
-    reviews.push(r);
+    rv = r;
     setTimeout(() => {
       r.R = H.analyze(snap, ME, { iters: 6000, extra: act.to ? [act.to] : [] });
       r.mine = r.R.opts.find((o) => o.type === act.type && (o.type !== 'raise' || o.to === act.to));
-      if (reviews.includes(r) && $('amode').value === 'post') showReviews();
+      if (rv === r && $('amode').value === 'post') showReviews();
     }, 30);
   }
 
+  // 期待値の高い順に 5 手。あなたの手が 5 位までにないときは 5 行目に置く
   function showReviews() {
-    let h = '<h3>評価</h3>';
-    if (!reviews.length) h += '<p class="mute">選んだあとに、その手の期待値と一番よい手を表示</p>';
-    reviews.forEach((r, k) => {
-      h += `<p>${H.STREET[r.street]}　${actName(r.act, r.L, r.p)}　`;
-      if (!r.R || !r.mine) { h += '<span class="mute">計算中…</span></p>'; return; }
-      const loss = Math.round(r.R.best.ev) - Math.round(r.mine.ev), ok = loss <= 0;   // 表と同じ整数で比べる
-      h += (ok ? '<span class="ok">最善</span>' : `<span class="ng">${loss} 点の損</span>`) + '</p>';
-      if (k < reviews.length - 1) return;   // 詳しい表は最後の手だけ
-      if (!ok) h += `<p>一番よい手：<b class="bt">${actName(r.R.best, r.L, r.p)}</b></p>`;
-      h += eqLine(r.R) + evTable(r.R, r.L, r.p, r.mine, false);
-    });
-    $('assist').innerHTML = h;
+    const r = rv;
+    if (!r) { $('assist').innerHTML = '<p class="mute">選んだあとに、ありえた手を期待値の高い順に表示</p>'; return; }
+    if (!r.R || !r.mine) { $('assist').innerHTML = '<p class="mute">計算中…</p>'; return; }
+    const o = r.R.opts, rows = [...o].sort((a, b) => Math.round(b.ev) - Math.round(a.ev) || o.indexOf(a) - o.indexOf(b));   // 同じ値は engine と同じ優先順（先頭が一番よい手）
+    let top = rows.slice(0, 5);
+    if (!top.includes(r.mine)) top = rows.slice(0, 4).concat(r.mine);
+    $('assist').innerHTML = `<table class="ev rv"><tr><th>${H.STREET[r.street]}</th><th class="n">期待値</th></tr>` +
+      top.map((x) => `<tr${x === r.mine ? ' class="mine"' : ''}><td>${actName(x, r.L, r.p)}${x === r.mine ? '（あなた）' : ''}</td><td class="n">${signed(x.ev)}</td></tr>`).join('') + '</table>';
   }
 
   function renderLog() {
@@ -319,7 +316,7 @@
 
   function deal() {
     $('bNext').disabled = false;
-    reviews = [];
+    rv = null;
     startStack = G.players[ME].stack;
     H.startHand(G);
     if (G.phase === 'bet') {

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../style.css?v=2">
-<link rel="stylesheet" href="holdem.css?v=5">
+<link rel="stylesheet" href="holdem.css?v=6">
 </head>
 <body>
 <main class="tool hm">
@@ -79,7 +79,7 @@
       <dt>役（強い順）</dt>
       <dd>ロイヤルフラッシュ（A から 10 の同じマーク）、ストレートフラッシュ（同じマークで 5 枚連続）、フォーカード（同じ数 4 枚）、フルハウス（3 枚と 2 枚）、フラッシュ（同じマーク 5 枚）、ストレート（5 枚連続、A2345 も可）、スリーカード、ツーペア、ワンペア、ハイカード。同じ役は、使う 5 枚の数の大きさで比較。</dd>
       <dt>アシスト</dt>
-      <dd>先に：あなたの番に、手ごとの期待値と一番よい手を表示。あとで：選んだあとに、その手が一番よい手より何点損かを表示。</dd>
+      <dd>先に：あなたの番に、手ごとの期待値と一番よい手を表示。あとで：選んだあとに、ありえた手を期待値の高い順に表示。あなたの手は黄色。</dd>
       <dt>勝率</dt>
       <dd>残りのカードと相手の手札をランダムに 6000 回配って、勝った割合（引き分けは人数で割る）。相手の手札は、ここまでの行動から推定した範囲で配る。レイズした相手は強い手札の割合が高い。</dd>
       <dt>必要な勝率</dt>
@@ -96,6 +96,6 @@
 </main>
 <script src="engine.js?v=4"></script>
 <script src="sound.js?v=2"></script>
-<script src="main.js?v=6"></script>
+<script src="main.js?v=7"></script>
 </body>
 </html>
