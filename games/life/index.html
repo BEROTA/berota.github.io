@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="life.css?v=3">
+<link rel="stylesheet" href="life.css?v=4">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -36,6 +36,11 @@
     <div class="buttons row"><button id="new-rules">新しい法則</button></div>
     <label class="inline idrow">ID <input type="text" id="rid" inputmode="numeric" spellcheck="false"></label>
     <div id="kinds"></div>
+    <div id="p-G"></div>
+    <div id="sys-box" hidden>
+      <p class="note">型をクリックで変更</p>
+      <div id="systems"></div>
+    </div>
     <div id="p-timer"></div>
 
     <section data-need="energy">
@@ -93,6 +98,13 @@
       <dt>引力と斥力</dt><dd>行の粒子が列の粒子に近づく強さ。緑は近づき、赤は離れる。A → B と B → A は別々に決まる。</dd>
       <dt>結合</dt><dd>触れた 2 粒子をつなぐばね。伸びすぎると切れる。ときどき自然にも切れる。</dd>
       <dt>結合数</dt><dd>1 粒子が持てる結合の数の上限。</dd>
+      <dt>系</dt><dd>種類のまとまり。同じ系の種類どうしだけが結合する。系の間の引力と斥力は系の組で 1 つの値。</dd>
+      <dt>型</dt><dd>系の体のつくり。細胞、鎖、群れ、はしご、枝の 5 つ。</dd>
+      <dt>細胞</dt><dd>系の最初の種類が核になり、ほかの種類が結合して核を囲む。</dd>
+      <dt>鎖</dt><dd>種類が決まった順に 1 列につながる。</dd>
+      <dt>群れ</dt><dd>頭と尾が組になって泳ぐ。頭どうしは集まる。</dd>
+      <dt>はしご</dt><dd>2 組の種類が交互に結合して、2 本の列が並ぶ帯になる。</dd>
+      <dt>枝</dt><dd>節（結合数 3）と糸（結合数 2）がつながって枝分かれする。</dd>
       <dt>かたまり</dt><dd>結合でつながった粒子の集まり。表示の「かたまり」で、ぼかした 1 つの円になる。左上の数は 4 粒子以上のもの。</dd>
       <dt>移動中</dt><dd>5 粒子以上のかたまりで、重心の速さが 0.2 を超えるもの。</dd>
       <dt>摩擦</dt><dd>粒子の速度が落ちる速さ。</dd>
@@ -135,8 +147,8 @@
 </aside>
 <button id="show" class="show-panel" hidden>設定</button>
 
-<script src="sim.js?v=4"></script>
-<script src="main.js?v=4"></script>
+<script src="sim.js?v=6"></script>
+<script src="main.js?v=7"></script>
 <script src="../hud.js"></script>
 </body>
 </html>

@@ -4,8 +4,9 @@
   const $ = (id) => document.getElementById(id);
 
   // 反応のあるモードは種類 0 が材料（灰色）
-  const COLM = ['#8a8f9e', '#ff5a5a', '#5ac8ff', '#ffd23f', '#6ee06e', '#c77dff', '#ff9a3c', '#3fffd2'];
-  const COLF = ['#ff5a5a', '#5ac8ff', '#ffd23f', '#6ee06e', '#c77dff', '#ff9a3c', '#3fffd2', '#ff7ac8'];
+  const COLF = ['#ff5a5a', '#5ac8ff', '#ffd23f', '#6ee06e', '#c77dff', '#ff9a3c', '#3fffd2', '#ff7ac8', '#b8f55a', '#6f7dff', '#c08a5a', '#e8e8f0'];
+  const COLM = ['#8a8f9e', ...COLF.slice(0, 11)];
+  const HUE = [355, 205, 120, 48];   // 系ごとの色相: 赤、青、緑、黄
   const DENSITY = 1.5;   // 面積 1（相互作用の半径の 2 乗）あたりの粒子数
 
   const MODES = [
@@ -31,18 +32,21 @@
       { label: '群れ', seed: 34, K: 5 },
       { label: '鎖', seed: 72, K: 5 },
       { label: 'かたまり', seed: 10, K: 5 },
+      { label: '3 つの系', seed: 12, K: 9, G: 3, tpl: [0, 1, 3] },
     ],
     [
       { label: '細胞', seed: 35, K: 6 },
       { label: '群れ', seed: 63, K: 5 },
       { label: '鎖', seed: 90, K: 5 },
       { label: 'かたまり', seed: 5, K: 6 },
+      { label: '3 つの系', seed: 12, K: 9, G: 3, tpl: [0, 1, 3] },
     ],
     [
       { label: '細胞', seed: 90, K: 5 },
       { label: '群れ', seed: 72, K: 5 },
       { label: '鎖', seed: 43, K: 6 },
       { label: 'かたまり', seed: 94, K: 5 },
+      { label: '3 つの系', seed: 11, K: 10, G: 3, tpl: [0, 1, 3] },
     ],
     [
       { label: '細胞', seed: 50, K: 5 },
@@ -52,6 +56,7 @@
       { label: '鎖', seed: 14, K: 5 },
       { label: 'しま模様', seed: 72, K: 5 },
       { label: 'かたまり', seed: 57, K: 5 },
+      { label: '3 つの系', seed: 11, K: 10, G: 3, tpl: [0, 1, 3] },
     ],
     [
       // 青が緑を生み、緑が黄を生む。緑は触れた黄を赤に変え、赤は黄を消す。赤は 5 秒食べないと消える
@@ -73,12 +78,20 @@
   };
 
   // ---------- state ----------
-  let mode = 0, K = 5, seed = 1, N = 3000, speed = 3, running = true, timerIdx = 0, nextChange = Infinity;
+  let mode = 0, K = 5, G = 1, tpl = null, seed = 1, N = 3000, speed = 3, running = true, timerIdx = 0, nextChange = Infinity;
   const qi = { mu: Q.mu.def, T: Q.T.def, light: Q.light.def };
   let lightMode = 'spots', rules = null, S = null, pick = -1, clus = null, panelShown = true;
   const stats = { t: 0, light: 0, heat: 0, inRate: 0, outRate: 0, nb: 0, nc: 0, swim: 0 };
   const M = () => MODES[mode];
-  const col = (q) => (M().chem ? COLM : COLF)[q];
+  let pal = COLF;
+  const col = (q) => pal[q];
+  // 色: 系が 2 つ以上なら系ごとの色相、系の中で明るさを変える。材料は灰色
+  function setPalette() {
+    const R = rules;
+    if (R.G < 2) { pal = M().chem ? COLM : COLF; return; }
+    const n = new Array(R.G).fill(0), j = R.grp.map((g) => (g < 0 ? 0 : n[g]++));
+    pal = R.grp.map((g, a) => (g < 0 ? COLM[0] : `hsl(${HUE[g] + (j[a] - (n[g] - 1) / 2) * 6}, 90%, ${n[g] > 1 ? 80 - 42 * j[a] / (n[g] - 1) : 60}%)`));
+  }
   const simP = () => ({ mu: Q.mu.v(qi.mu), T: Q.T.v(qi.T), light: Q.light.v(qi.light), lightMode, energy: M().energy, chem: M().chem, meta: M().meta });
 
   // ---------- layout and view (拡大・移動) ----------
@@ -298,18 +311,33 @@
   function edited() { if (S) Life.sweep(S); buildRulesUI(); showID(); markPreset(); }
   // 法則を作り直す。keep = 粒子はそのまま（時間で法則が変わるとき）
   function applyRules(newSeed, newK, keep, set) {
-    seed = newSeed; K = newK; rules = Life.makeRules(seed, K, M().chem, M().meta);
+    seed = newSeed; K = newK; G = Math.max(1, Math.min(G, Math.floor((K - (M().chem ? 1 : 0)) / 2)));
+    rules = Life.makeRules(seed, K, M().chem, M().meta, G, tpl);
     if (set) set(rules);
-    kindSlider.sync();
+    tpl = rules.G > 1 ? rules.tpl.slice() : null; setPalette();
+    kindSlider.sync(); sysSlider.sync(); buildSystems();
     if (keep && S) { S.rules = rules; Life.sweep(S); } else restart();
     buildRulesUI(); showID(); markPreset();
   }
   const nextSeed = (s) => 1 + ((s * 7919 + 104729) % 999999);
+  // 系ごとの行: 種類の色と型のボタン（クリックで次の型、右クリックで前の型）
+  function buildSystems() {
+    const el = $('systems'); el.innerHTML = ''; $('sys-box').hidden = rules.G < 2;
+    for (let g = 0; g < rules.G; g++) {
+      const row = document.createElement('div'); row.className = 'sys';
+      const cs = document.createElement('span'); cs.innerHTML = rules.grp.map((x, q) => (x === g ? chip(q) : '')).join('');
+      const b = document.createElement('button'); b.textContent = Life.TPL[rules.tpl[g]];
+      const turn = (d) => { tpl[g] = (tpl[g] + d + Life.TPL.length) % Life.TPL.length; applyRules(seed, K, true); };
+      b.addEventListener('click', () => turn(1));
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); turn(-1); });
+      row.append(cs, b); el.appendChild(row);
+    }
+  }
 
-  // ---------- ID: モード、種類の数、法則の番号、摩擦、温度、光、法則の変化、表の変更点を 1 つの整数にまとめる ----------
-  const EDIT_R = 21 * 64 * 11;   // 1 つの変更点の大きさ: 値 21 × 場所 64 × 項目 11
+  // ---------- ID: モード、種類の数、系と型、法則の番号、摩擦、温度、光、法則の変化、表の変更点を 1 つの整数にまとめる ----------
+  const LOC = 144, EDIT_R = 21 * LOC * 11;   // 1 つの変更点の大きさ: 値 21 × 場所 144（12 × 12）× 項目 11
   function diffRules(B, R) {
-    const k = R.K, out = [], e = (f, i, v) => out.push((f * 64 + i) * 21 + v);
+    const k = R.K, out = [], e = (f, i, v) => out.push((f * LOC + i) * 21 + v);
     for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) {
       if (R.A[a][b] !== B.A[a][b]) e(0, a * k + b, Math.round(R.A[a][b] * 10) + 10);
       if (b >= a && R.bond[a][b] !== B.bond[a][b]) e(1, a * k + b, +R.bond[a][b]);
@@ -327,8 +355,8 @@
     }
     return out.slice(0, 255);
   }
-  function applyEdit(R, code) {
-    const k = R.K, v = code % 21, i = Math.floor(code / 21) % 64, f = Math.floor(code / 21 / 64), a = Math.floor(i / k), b = i % k;
+  function applyEdit(R, code, L) {
+    const k = R.K, v = code % 21, i = Math.floor(code / 21) % L, f = Math.floor(code / 21 / L), a = Math.floor(i / k), b = i % k;
     if (f <= 3 || f === 7) {
       if (a >= k) return false;
       if (f === 0) R.A[a][b] = (v - 10) / 10;
@@ -349,32 +377,41 @@
     return true;
   }
   function encodeState(st) {
-    const edits = diffRules(Life.makeRules(st.seed, st.K, MODES[st.mode].chem, MODES[st.mode].meta), st.rules);
+    const edits = diffRules(Life.makeRules(st.seed, st.K, MODES[st.mode].chem, MODES[st.mode].meta, st.G, st.tpl), st.rules);
     let X = 0n;
     const push = (v, r) => { X = X * BigInt(r) + BigInt(v); };
-    push(2, 10); push(st.mode, MODES.length); push(st.K - 3, 6); push(st.seed, 1000000);
+    push(3, 10); push(st.mode, MODES.length); push(st.K - 3, 10);
+    if (st.G > 1) for (const k of st.tpl) push(k, Life.TPL.length);
+    push(st.G - 1, 4); push(st.seed, 1000000);
     push(st.qi.mu, Q.mu.n + 1); push(st.qi.T, Q.T.n + 1); push(st.qi.light, Q.light.n + 1); push(Math.max(0, LM.indexOf(st.lightMode)), LM.length); push(st.timerIdx, TIMERS.length);
     for (const c of edits) push(c, EDIT_R);
     push(edits.length, 256);
     X = X * 100n + X % 97n;
     return X.toString().replace(/\B(?=(\d{4})+$)/g, ' ');
   }
-  const encodeID = () => encodeState({ mode, K, seed, qi, lightMode, timerIdx, rules });
+  const encodeID = () => encodeState({ mode, K, G: rules.G, tpl: rules.tpl, seed, qi, lightMode, timerIdx, rules });
   function decodeID(str) {
     const digits = String(str).replace(/\D/g, '');
     if (digits.length < 10) return null;
     let X = BigInt(digits);
     const c = X % 100n; X /= 100n;
     if (X % 97n !== c) return null;
-    const pop = (r) => { const v = Number(X % BigInt(r)); X /= BigInt(r); return v; };
+    return decodeAs(X, 3) || decodeAs(X, 2);
+  }
+  // 版 2: 種類 3〜8、系なし。版 3: 種類 3〜12、系と型
+  function decodeAs(X, ver) {
+    const L = ver === 3 ? LOC : 64, pop = (r) => { const v = Number(X % BigInt(r)); X /= BigInt(r); return v; };
     const n = pop(256), edits = [];
-    for (let q = 0; q < n; q++) edits.unshift(pop(EDIT_R));
-    const o = { qi: {} };
+    for (let q = 0; q < n; q++) edits.unshift(pop(21 * L * 11));
+    const o = { qi: {}, G: 1, tpl: null };
     o.timerIdx = pop(TIMERS.length); o.lightMode = LM[pop(LM.length)]; o.qi.light = pop(Q.light.n + 1); o.qi.T = pop(Q.T.n + 1); o.qi.mu = pop(Q.mu.n + 1);
-    o.seed = pop(1000000); o.K = pop(6) + 3; o.mode = pop(MODES.length);
-    if (pop(10) !== 2 || X !== 0n || o.seed < 1) return null;
-    o.rules = Life.makeRules(o.seed, o.K, MODES[o.mode].chem, MODES[o.mode].meta);
-    for (const e of edits) if (!applyEdit(o.rules, e)) return null;
+    o.seed = pop(1000000);
+    if (ver === 3) { o.G = pop(4) + 1; if (o.G > 1) { o.tpl = []; for (let g = 0; g < o.G; g++) o.tpl.unshift(pop(Life.TPL.length)); } }
+    o.K = pop(ver === 3 ? 10 : 6) + 3; o.mode = pop(MODES.length);
+    if (pop(10) !== ver || X !== 0n || o.seed < 1) return null;
+    o.rules = Life.makeRules(o.seed, o.K, MODES[o.mode].chem, MODES[o.mode].meta, o.G, o.tpl);
+    if (o.rules.G !== o.G) return null;
+    for (const e of edits) if (!applyEdit(o.rules, e, L)) return null;
     return o;
   }
   function showID() { $('rid').value = encodeID(); $('rid').classList.remove('bad'); }
@@ -382,12 +419,13 @@
     const o = decodeID(str);
     if (!o) { $('rid').classList.add('bad'); return false; }
     mode = o.mode; timerIdx = o.timerIdx; lightMode = o.lightMode; Object.assign(qi, o.qi);
-    seed = o.seed; K = o.K; rules = o.rules;
-    setModeClass(); buildPresets(); syncParams(); kindSlider.sync(); restart(); buildRulesUI(); showID(); markPreset();
+    seed = o.seed; K = o.K; rules = o.rules; G = rules.G; tpl = G > 1 ? rules.tpl.slice() : null;
+    setModeClass(); setPalette(); buildPresets(); syncParams(); kindSlider.sync(); sysSlider.sync(); buildSystems(); restart(); buildRulesUI(); showID(); markPreset();
     return true;
   }
   function presetState(pr, m) {
-    const st = { mode: m, K: pr.K, seed: pr.seed, qi: Object.assign({ mu: Q.mu.def, T: Q.T.def, light: Q.light.def }, pr.q || {}), lightMode: pr.lm || 'spots', timerIdx, rules: Life.makeRules(pr.seed, pr.K, MODES[m].chem, MODES[m].meta) };
+    const st = { mode: m, K: pr.K, seed: pr.seed, qi: Object.assign({ mu: Q.mu.def, T: Q.T.def, light: Q.light.def }, pr.q || {}), lightMode: pr.lm || 'spots', timerIdx, rules: Life.makeRules(pr.seed, pr.K, MODES[m].chem, MODES[m].meta, pr.G || 1, pr.tpl || null) };
+    st.G = st.rules.G; st.tpl = st.rules.tpl;
     if (pr.set) pr.set(st.rules);
     return st;
   }
@@ -408,7 +446,7 @@
     wrap.append(span, out, inp); $(slot).appendChild(wrap); sync();
     return { sync };
   }
-  let kindSlider;
+  let kindSlider, sysSlider;
   const sliders = [];
   function updatePlay() { $('play').textContent = running ? '一時停止' : '再開'; hud(); }
   function setPanel(v) { panelShown = v; $('panel').hidden = !v; document.body.classList.toggle('nopanel', !v); $('show').hidden = v; layout(); }
@@ -420,6 +458,7 @@
   function loadPreset(pr) {
     const st = presetState(pr, mode);
     Object.assign(qi, st.qi); lightMode = st.lightMode;
+    G = pr.G || 1; tpl = pr.tpl || null;
     syncParams(); applyRules(pr.seed, pr.K, false, pr.set); running = true; updatePlay();
   }
   function buildPresets() {
@@ -444,9 +483,11 @@
       b.addEventListener('click', () => setMode(q));
       $('modes').appendChild(b);
     });
-    $('new-rules').addEventListener('click', () => applyRules(1 + ((Math.random() * 999998) | 0), K));
+    $('new-rules').addEventListener('click', () => { tpl = null; applyRules(1 + ((Math.random() * 999998) | 0), K); });
     $('rid').addEventListener('change', (e) => loadID(e.target.value));
-    kindSlider = buildSlider({ label: '種類の数', min: 3, max: 8, fmt: (v) => `${v} 種類`, done: () => applyRules(seed, K) }, 'kinds', () => K, (v) => { K = v; });
+    kindSlider = buildSlider({ label: '種類の数', min: 3, max: 12, fmt: (v) => `${v} 種類`, done: () => applyRules(seed, K) }, 'kinds', () => K, (v) => { K = v; });
+    // 系の数: 1 系に 2 種類以上。足りなければ種類を増やす
+    sysSlider = buildSlider({ label: '系の数', min: 1, max: 4, fmt: (v) => `${v}`, done: () => { K = Math.max(K, 2 * G + (M().chem ? 1 : 0)); tpl = null; applyRules(seed, K); } }, 'p-G', () => G, (v) => { G = v; });
     sliders.push(buildSlider({ label: '法則の変化', min: 0, max: TIMERS.length - 1, fmt: (v) => (TIMERS[v] ? `${TIMERS[v]} 秒ごと` : 'なし') }, 'p-timer',
       () => timerIdx, (v) => { timerIdx = v; nextChange = S && TIMERS[v] ? S.time + TIMERS[v] : Infinity; showID(); markPreset(); hud(); }));
     for (const [m, label] of LIGHT_MODES) {

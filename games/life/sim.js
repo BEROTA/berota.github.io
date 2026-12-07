@@ -26,7 +26,8 @@
   // mat = true の乱数の引き方は以前の版と同じ（プリセットの法則を保つ）
   // 代謝: 生む間隔と寿命の段階（秒）。寿命 0 = なし
   const EVERY = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20], LIFE = [0, 3, 4, 5, 6, 8, 10, 15, 20, 30, 60];
-  function makeRules(seed, K, mat = true, meta = false) {
+  // G > 1: 種類を G 個の系に分ける（systems を参照）。tpl = 系ごとの型の番号（省略で乱数）
+  function makeRules(seed, K, mat = true, meta = false, G = 1, tpl = null) {
     const r = mulberry32(seed * 7919 + 13);
     const pick = (p) => r() < p;
     const f0 = mat ? 1 : 0;
@@ -59,7 +60,103 @@
       for (let a = 0; a < K; a++) for (let c = 0; c < K; c++) if (pick(0.06)) { let s = Math.floor(r() * K); if (s === a) s = (s + 1) % K; react[a][c] = s; }
       for (let a = 0; a < K; a++) if (spawn.includes(a) ? pick(0.8) : pick(0.3)) life[a] = [10, 20, 30, 60][Math.floor(r() * 4)];
     }
-    return { seed, K, mat, A, bond, react, drain, maxdeg, eps, light, eat, spawn, every, life };
+    const R = { seed, K, mat, A, bond, react, drain, maxdeg, eps, light, eat, spawn, every, life, G: 1, grp: new Array(K).fill(0), tpl: [] };
+    if (mat) R.grp[0] = -1;
+    if (G > 1) systems(R, G, tpl, meta);
+    return R;
+  }
+
+  // ---------- 系: 種類のまとまり。系ごとに体のつくりの型を 1 つ持つ ----------
+  // 同じ系の種類どうしだけが結合する（1 つの系 = 1 種類の生き物）。系どうしの引力・斥力は系の組ごとに 1 つの値。
+  // 反応・生む は系の中だけ、エネルギーを奪う・消す は系の間だけ。材料（mat の種類 0）はどの系にも属さない
+  const TPL = ['細胞', '鎖', '群れ', 'はしご', '枝'];
+  // 型: m = その系の種類の番号（2 個以上）、v(lo, hi) = 0.1 刻みの乱数。結合・結合数・系の中の引力と斥力を決める
+  const BODY = [
+    // 細胞: 核（m[0]、結合数 2）がほかの種類に引かれて中へ入り、ほかの種類（m[1] 以降）は核から少し離れて結合し、核を囲む
+    (R, m, v) => {
+      const mem = m[0], core = m.slice(1);   // mem = 核、core = 囲む種類
+      R.bond[mem][mem] = true; R.maxdeg[mem] = 2; R.A[mem][mem] = v(-0.3, 0);
+      for (const c of core) {
+        R.A[mem][c] = v(0.3, 0.6); R.A[c][mem] = v(-0.4, -0.2); R.maxdeg[c] = 3;
+        for (const d of core) {
+          R.bond[c][d] = true;
+          if (d === c) R.A[c][c] = v(0.2, 0.5);
+          else if (d > c) { R.A[c][d] = v(0.2, 0.5); R.A[d][c] = Math.max(0.1, Math.min(0.6, Math.round((R.A[c][d] + v(-0.2, 0.2)) * 10) / 10)); }
+        }
+      }
+    },
+    // 鎖: m[0] → m[1] → … → m[0] の順で隣の種類と結合（全部 結合数 2）。隣の種類に引かれ、同じ種類どうしは離れる
+    (R, m, v) => {
+      const n = m.length;
+      for (const a of m) for (const b of m) R.A[a][b] = v(-0.3, 0);
+      for (let i = 0; i < n; i++) {
+        const a = m[i], b = m[(i + 1) % n];
+        R.maxdeg[a] = 2; R.bond[a][b] = R.bond[b][a] = true;
+        R.A[a][b] = v(0.1, 0.4); R.A[b][a] = v(0.1, 0.4); R.A[a][a] = v(-0.6, -0.3);
+      }
+    },
+    // 群れ: 頭（m[0], m[2], …）と尾（その次）が 1 本で組になる。頭は尾を追い、尾は頭から逃げるので組が泳ぐ。頭どうしは集まる
+    (R, m, v) => {
+      const heads = m.filter((_, i) => i % 2 === 0);
+      for (const a of heads) for (const b of heads) R.A[a][b] = v(0.2, 0.5);
+      for (let i = 0; i + 1 < m.length; i += 2) {
+        const h = m[i], t = m[i + 1];
+        R.bond[h][t] = R.bond[t][h] = true;
+        R.A[h][t] = v(0.8, 1); R.A[t][h] = v(-0.5, -0.2); R.A[t][t] = v(-0.3, 0);
+      }
+    },
+    // はしご: 偶数番目と奇数番目の種類が交互に結合（結合数 3）。同じ組どうしは離れるので 2 本の列が並ぶ帯になる
+    (R, m, v) => {
+      m.forEach((a, i) => { R.maxdeg[a] = 3; m.forEach((b, j) => {
+        if ((i + j) % 2) { R.bond[a][b] = true; R.A[a][b] = v(0.5, 0.9); } else R.A[a][b] = v(-0.6, -0.2);
+      }); });
+    },
+    // 枝: 節（偶数番目、結合数 3）と糸（奇数番目、結合数 2）が結合。節どうし・糸どうしは離れるので枝分かれする
+    (R, m, v) => {
+      m.forEach((a, i) => { R.maxdeg[a] = i % 2 ? 2 : 3; m.forEach((b, j) => {
+        if ((i + j) % 2) { R.bond[a][b] = true; R.A[a][b] = v(0.2, 0.6); } else R.A[a][b] = v(-0.4, -0.1);
+      }); });
+    },
+  ];
+  function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function systems(R, G, tplIn, meta) {
+    const K = R.K, f0 = R.mat ? 1 : 0, M = K - f0;
+    G = Math.max(1, Math.min(G, Math.floor(M / 2)));
+    if (G < 2) return;
+    const r = mulberry32(R.seed * 104729 + K * 977 + G * 31 + 7);
+    const val = (rr) => (lo, hi) => Math.round((lo + rr() * (hi - lo)) * 10) / 10;
+    const mem = Array.from({ length: G }, () => []);
+    for (let q = 0; q < M; q++) { const g = Math.floor(q * G / M); R.grp[f0 + q] = g; mem[g].push(f0 + q); }
+    const pool = shuffle(TPL.map((_, k) => k), r);            // 系ごとに違う型（足りなければくり返す）
+    R.G = G;
+    R.tpl = mem.map((_, g) => (tplIn && tplIn[g] >= 0 && tplIn[g] < TPL.length ? tplIn[g] : pool[g % pool.length]));
+    // 系の間: 系の組ごとの値 + 種類ごとの小さなずれ。結合しない
+    const gv = Array.from({ length: G }, () => new Array(G).fill(0));
+    for (let a = 0; a < G; a++) for (let b = a + 1; b < G; b++) gv[a][b] = gv[b][a] = [-0.4, -0.3, -0.2, -0.1, 0.1][Math.floor(r() * 5)];   // 系の組で同じ値（追いかけ合わない）
+    const vr = val(r);
+    for (let a = f0; a < K; a++) for (let b = f0; b < K; b++) {
+      const ga = R.grp[a], gb = R.grp[b];
+      if (ga === gb) { R.A[a][b] = 0; R.bond[a][b] = false; continue; }
+      R.A[a][b] = Math.max(-1, Math.min(1, Math.round((gv[ga][gb] + vr(-0.1, 0.1)) * 10) / 10));
+      R.bond[a][b] = false;
+    }
+    // 系の中: 型ごと（系の番号・型・種類の数だけで決まる乱数。ほかの系の型を変えても変わらない）
+    mem.forEach((m, g) => {
+      for (const a of m) R.maxdeg[a] = 1;
+      BODY[R.tpl[g]](R, m, val(mulberry32(R.seed * 7907 + g * 131 + R.tpl[g] * 17 + m.length)));
+    });
+    for (const m of mem) if (!m.some((a) => R.light[a] >= 1)) R.light[m[Math.floor(r() * m.length)]] = 1;   // 各系に光を吸う種類
+    for (let a = 0; a < K; a++) for (let c = 0; c < K; c++) {
+      const s = R.react[a][c];
+      if (R.mat && a === 0) continue;                                   // 材料は触れた相手の種類になる
+      if (s >= 0 && !(R.mat && s === 0) && (R.grp[s] !== R.grp[a] || R.grp[c] !== R.grp[a])) R.react[a][c] = -1;
+      if (R.grp[a] === R.grp[c]) R.drain[a][c] = false;
+    }
+    if (meta) for (let a = f0; a < K; a++) {
+      const m = mem[R.grp[a]];
+      if (R.spawn[a] >= 0 && R.grp[R.spawn[a]] !== R.grp[a]) R.spawn[a] = m[Math.floor(r() * m.length)];
+      for (const b of m) R.eat[a][b] = false;
+    }
   }
 
   const DEFAULTS = {
@@ -390,5 +487,5 @@
     return e + 0.5 * nb * S.p.Ea;
   }
 
-  root.Life = { MB, EVERY, LIFE, DEFAULTS, mulberry32, makeRules, create, step, sweep, clusters, stored };
+  root.Life = { MB, EVERY, LIFE, DEFAULTS, TPL, mulberry32, makeRules, create, step, sweep, clusters, stored };
 })(typeof window !== 'undefined' ? window : globalThis);

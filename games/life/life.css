@@ -83,6 +83,8 @@ button.primary:hover { background: #ffd970; }
 button.on { color: var(--edge); background: var(--green); box-shadow: inset 2px 2px 0 #a8f0c4, 3px 3px 0 var(--edge); }
 
 .presets button { padding: 2px 8px; font-size: 13px; }
+.sys { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.sys button { margin-left: auto; min-width: 64px; padding: 2px 8px; font-size: 13px; }
 
 .param {
   display: grid;
