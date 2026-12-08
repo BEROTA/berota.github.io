@@ -169,13 +169,14 @@
   }
 
   // ---------- スコア: 粒子ごとに 0〜1 のスコア（101 段階、t = 0..100）。結合なし ----------
-  // 2 粒子のスコアの大きい方を A、小さい方を a とする。2 粒子は互いに (引力 − 斥力) × 減衰(r) で近づく（作用反作用あり）
-  // 力の表は最大の絶対値を 1、減衰は r = sigma〜1 での最大の絶対値を 1 にそろえ、強さ k をかける
+  // 2 粒子のスコアの大きい方を A、小さい方を a とする。A が受ける力は式 f.A、a が受ける力は式 f.a（正 = 斥力、負 = 引力）、
+  // どちらも × 減衰(r)。同じスコアどうしは 2 つの式の平均。力は r_max まで届く
+  // 力の表は 2 つの式を合わせた最大の絶対値を 1、減衰は r = sigma〜r_max での最大の絶対値を 1 にそろえ、強さ k をかける
   const NGT = 512;
-  function makeScoreRules(f, k) {
+  function makeScoreRules(f, k, rmax = 1) {
     const K = GQ;
     const R = {
-      seed: 1, K, score: true, mat: false, f: Object.assign({}, f), k, A: [], gtab: new Float32Array(NGT + 1), bad: 0, bond: [], react: [], drain: [], eat: [],
+      seed: 1, K, score: true, mat: false, f: Object.assign({}, f), k, rmax, A: [], gtab: new Float32Array(NGT + 1), bad: 0, bond: [], react: [], drain: [], eat: [],
       maxdeg: new Array(K).fill(0), eps: new Array(K).fill(0), light: new Array(K).fill(0),
       spawn: new Array(K).fill(-1), every: new Array(K).fill(5), life: new Array(K).fill(0), G: 1, grp: new Array(K).fill(0), tpl: [],
     };
@@ -185,17 +186,19 @@
   }
   // 式から表を作り直す。式が読めなければ例外。計算できない値（0 で割るなど）は 0 にして R.bad に数える
   function scoreTable(R) {
-    const att = compile(R.f.att, ['A', 'a']), rep = compile(R.f.rep, ['A', 'a']), dec = compile(R.f.dec, ['r']);
-    const K = R.K, F = R.A, sig = DEFAULTS.sigma; let mx = 0, bad = 0;
+    const fA = compile(R.f.A, ['A', 'a']), fa = compile(R.f.a, ['A', 'a']), dec = compile(R.f.dec, ['r']);
+    const K = R.K, F = R.A, sig = DEFAULTS.sigma, rm = R.rmax; let mx = 0, bad = 0;
+    // F[i][j] = スコア i の粒子がスコア j の粒子へ近づく強さ（step の向き。式の正 = 斥力なので符号を反対にする）
+    const val = (f, v) => { const x = f(v); if (Number.isFinite(x)) return x; bad++; return 0; };
     for (let i = 0; i < K; i++) for (let j = i; j < K; j++) {
       const v = { A: j / (K - 1), a: i / (K - 1) };
-      let x = att(v) - rep(v);
-      if (!Number.isFinite(x)) { x = 0; bad += i === j ? 1 : 2; }
-      F[i][j] = F[j][i] = x; mx = Math.max(mx, Math.abs(x));
+      const xa = val(fa, v), xA = val(fA, v);
+      if (i === j) { const m = (xa + xA) / 2; F[i][i] = -m; mx = Math.max(mx, Math.abs(m)); }
+      else { F[i][j] = -xa; F[j][i] = -xA; mx = Math.max(mx, Math.abs(xa), Math.abs(xA)); }
     }
     const G = R.gtab; let gm = 0;
     for (let q = 0; q <= NGT; q++) {
-      const r = (q + 0.5) / NGT;
+      const r = (q + 0.5) / NGT * rm;
       let g = r < sig ? 0 : dec({ r });
       if (!Number.isFinite(g)) { g = 0; bad++; }
       G[q] = g; gm = Math.max(gm, Math.abs(g));
@@ -365,13 +368,13 @@
   }
   const lightAt = (S, x, y) => S.lightGrid[Math.min(S.GH - 1, y | 0) * S.GW + Math.min(S.GW - 1, x | 0)];
 
-  // ---------- spatial grid (cell size >= 1 = interaction radius) ----------
-  function buildGrid(S) {
-    const { N, GW, GH, W, H, x, y, cellStart, cellOf, order } = S, sx = GW / W, sy = GH / H;
+  // ---------- spatial grid (cell size >= 相互作用の半径 rc。GW × GH は rc = 1 のときのマスの数で、光の表にも使う) ----------
+  function buildGrid(S, GW, GH) {
+    const { N, W, H, x, y, cellStart, cellOf, order } = S, sx = GW / W, sy = GH / H;
     cellStart.fill(0);
     for (let i = 0; i < N; i++) { const c = Math.min(GH - 1, (y[i] * sy) | 0) * GW + Math.min(GW - 1, (x[i] * sx) | 0); cellOf[i] = c; cellStart[c + 1]++; }
     for (let c = 0; c < GW * GH; c++) cellStart[c + 1] += cellStart[c];
-    const fill = S._fill || (S._fill = new Int32Array(GW * GH));
+    const fill = S._fill && S._fill.length >= GW * GH ? S._fill : (S._fill = new Int32Array(GW * GH));
     fill.set(cellStart.subarray(0, GW * GH));
     for (let i = 0; i < N; i++) order[fill[cellOf[i]]++] = i;
   }
@@ -447,7 +450,9 @@
     const { N, W, H, x, y, vx, vy, fx, fy, t, u, bonds, p, rnd } = S, R = S.rules;
     const dt = p.dt, hw = W / 2, hh = H / 2, sig = p.sigma, UH = p.UH, UMAX = p.UMAX, EN = p.energy, CH = p.chem, ME = p.meta;
     if (EN) updateLight(S);
-    buildGrid(S);
+    // 相互作用の半径: スコアは r_max（周期境界で同じ組を 2 回数えないよう、短い辺の 1/3 まで）、ほかは 1
+    const rc = R.rmax ? Math.min(R.rmax, W / 3, H / 3) : 1, cs = Math.max(1, rc), GW = Math.floor(W / cs), GH = Math.floor(H / cs);
+    buildGrid(S, GW, GH);
     fx.fill(0); fy.fill(0);
     let heat = 0, gain = 0;
 
@@ -476,10 +481,10 @@
       }
     }
 
-    // 近くの粒子との相互作用（半径 1 以内）。各組を 1 回だけ調べ、両方の粒子に力を足す
+    // 近くの粒子との相互作用（半径 rc 以内）。各組を 1 回だけ調べ、両方の粒子に力を足す
     // マス (cx, cy) と、自分 + 右・左下・下・右下の 4 マスの組（周期境界は座標をずらして扱う）
-    const { cellStart, order, GW, GH } = S, BX0 = S.bx, BY0 = S.by, A = R.A, Fc = p.Fc, F0 = p.F0, rC2 = p.rContact * p.rContact, w1 = 1 / (1 - sig);
-    const GT = R.gtab || null, NG = GT ? GT.length - 1 : 0;   // スコア: 距離の形は表（減衰の式）、ほかは三角形
+    const { cellStart, order } = S, BX0 = S.bx, BY0 = S.by, A = R.A, Fc = p.Fc, F0 = p.F0, rC2 = p.rContact * p.rContact, w1 = 1 / (1 - sig), rc2 = rc * rc;
+    const GT = R.gtab || null, NG = GT ? (GT.length - 1) / (R.rmax || 1) : 0;   // スコア: 距離の形は表（減衰の式、r = 0〜r_max）、ほかは三角形
     const act = S._act && S._act.length >= N ? S._act : (S._act = new Float32Array(S.cap));
     for (let i = 0; i < N; i++) act[i] = EN ? u[i] / (u[i] + UH) : 1;
     BX0.fill(0); BY0.fill(0);
@@ -496,7 +501,7 @@
           for (let q2 = k === 0 ? q + 1 : cellStart[c1]; q2 < e1; q2++) {
             const j = order[q2];
             const dx = x[j] - xi, dy = y[j] - yi, r2 = dx * dx + dy * dy;
-            if (r2 >= 1 || r2 < 1e-10) continue;
+            if (r2 >= rc2 || r2 < 1e-10) continue;
             const r = Math.sqrt(r2), ex = dx / r, ey = dy / r;
             if (r < sig) { const f = Fc * (r / sig - 1); fx[i] += f * ex; fy[i] += f * ey; fx[j] -= f * ex; fy[j] -= f * ey; }   // 共通の反発
             else {
