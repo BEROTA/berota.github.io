@@ -1,0 +1,76 @@
+<!-- 宇宙のプレイ画面と、開始・記録・音量の操作。 -->
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#040b16" />
+    <title>ディープ・ボイジャー | BEROTA</title>
+    <link rel="icon" href="./icon.png" />
+  </head>
+  <body>
+    <main id="game" aria-label="ディープ・ボイジャーのゲーム画面">
+      <canvas id="space" aria-label="星を周回する宇宙船。右に向いた瞬間に画面を押すと飛び出します。"></canvas>
+      <div id="title-scene" class="title-scene" aria-hidden="true" hidden>
+        <img id="title-art" class="title-art" alt="" />
+        <img id="title-probe" class="title-probe" alt="" />
+      </div>
+      <div id="title-shade" class="title-shade" aria-hidden="true" hidden></div>
+      <div class="vignette" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <div class="navigation"><a id="site-back" class="quiet-button" href="../../">← BEROTA</a><button id="play-back" class="quiet-button" type="button" hidden>タイトルへ</button><span class="wordmark">ディープ・ボイジャー<span class="wordmark-dot" aria-hidden="true"></span></span></div>
+        <div class="sound-controls">
+          <label class="volume-control"><span>音量</span><input id="volume" type="range" min="0" max="100" value="55" aria-label="音量" /></label>
+          <button id="mute" class="quiet-button" type="button" aria-label="ミュート" aria-pressed="false">消音</button>
+        </div>
+      </header>
+
+      <section id="title-screen" class="title-screen">
+        <p id="title-duration" class="eyebrow">制限時間 60秒</p>
+        <h1>ディープ・<br><span>ボイジャー</span></h1>
+        <div class="mode-select" role="group" aria-label="遊び方を選択"><button id="mode-deep" type="button" aria-pressed="true">深宇宙探検</button><button id="mode-survey" type="button" aria-pressed="false">新天体探索</button></div>
+        <p id="title-instruction" class="title-instruction">右を向いた瞬間、クリックで飛び出す。</p>
+        <button id="start" class="primary-button" type="button">プレイ</button>
+        <div class="title-tools"><button id="title-ranking" class="quiet-button" type="button">記録</button><button id="title-catalog" class="quiet-button" type="button">探索図鑑</button></div>
+        <p class="input-caption">クリック・タップ・スペースキー</p>
+      </section>
+
+      <section id="hud" class="hud" aria-label="航行情報" hidden>
+        <div class="distance-hud"><span id="score-label" class="hud-label">最高到達距離</span><div><strong id="distance">0.000</strong><span id="score-unit" class="unit">光年</span></div><span id="position" class="position-label">現在位置 0.000 光年</span></div>
+        <div class="timer-hud"><span class="hud-label">残り時間</span><div><strong id="remaining">60.0</strong><span class="unit">秒</span></div><div class="time-track"><div id="time-fill"></div></div></div>
+        <div class="velocity-hud"><span id="survey-position" class="survey-position" hidden></span><span id="speed-label" class="hud-label">宇宙船の速度</span><div id="speed" class="speed-value">0.000100c</div><span id="swingbys" class="secondary-label">スイングバイ 0回</span></div>
+        <div class="flight-status"><span id="phase-label">クリックで飛び出す</span><div class="flight-track"><div id="flight-fill"></div></div></div>
+      </section>
+
+      <button id="play-restart" class="quiet-button play-restart" type="button" hidden>やり直し</button>
+      <div id="countdown" class="countdown" aria-live="polite" hidden></div>
+      <div id="feedback" class="feedback" aria-live="polite" hidden><span id="feedback-label"></span><small id="feedback-bonus"></small></div>
+      <div id="finish-cutin" class="finish-cutin" role="status" hidden><div class="finish-orbit" aria-hidden="true"></div><div class="finish-banner"><span id="finish-mode"></span><strong id="finish-label">探索終了</strong><span class="finish-spark" aria-hidden="true"></span></div></div>
+
+      <section id="result-screen" class="result-screen" hidden>
+        <p id="result-caption" class="eyebrow">航海終了</p>
+        <h2 id="result-heading">到達距離</h2>
+        <div class="result-distance"><strong id="result-distance">0</strong><span id="result-unit">光年</span></div>
+        <div class="result-stats"><span>スイングバイ <strong id="result-swings">0</strong> 回</span><span id="result-perfect-stat">パーフェクト <strong id="result-perfects">0</strong> 回</span><span id="result-good-stat">グッド <strong id="result-goods">0</strong> 回</span><span id="result-failure-stat">失敗 <strong id="result-failures">0</strong> 回</span><span id="result-discovery-stat" hidden>新発見 <strong id="result-discoveries">0</strong> 天体</span></div>
+        <p id="result-times" class="result-times"></p>
+        <p id="rank-status" class="rank-status" role="status"></p>
+        <div class="result-actions"><button id="retry" class="primary-button" type="button">リトライ</button><button id="back" class="quiet-button" type="button">タイトルへ</button><button id="result-ranking" class="quiet-button" type="button">記録</button><button id="result-catalog" class="quiet-button" type="button">探索図鑑</button></div>
+      </section>
+
+      <section id="collection-overlay" class="collection-overlay" role="dialog" aria-modal="true" aria-labelledby="collection-heading" hidden>
+        <div class="collection-window">
+          <header class="collection-header"><div><h2 id="collection-heading">探索図鑑</h2><p id="collection-note"></p></div><div class="collection-dismiss"><button id="collection-close" class="primary-button collection-close" type="button" aria-keyshortcuts="Escape">閉じる</button><span class="shortcut-hint">Escでも閉じる</span></div></header>
+          <div class="collection-body" tabindex="0" aria-label="一覧">
+          <section id="ranking-panel" hidden><div class="mode-select" role="group" aria-label="ランキングの種類"><button id="rank-deep" type="button" aria-pressed="true">深宇宙探検</button><button id="rank-survey" type="button" aria-pressed="false">新天体探索</button></div><ol id="ranking-list" class="ranking-list"></ol><p id="ranking-empty" class="empty-record">まだ記録がありません。航海を終えると記録されます。</p></section>
+          <section id="catalog-panel"><div class="mode-select catalog-tabs" role="group" aria-label="図鑑のページ"><button id="catalog-normal" type="button" aria-pressed="true">通常</button><button id="catalog-shiny" type="button" aria-pressed="false">色違い</button></div><p id="catalog-hint" class="catalog-hint"></p><p id="catalog-progress" class="catalog-progress" aria-live="polite"></p><div id="catalog-grid" class="catalog-grid"></div></section>
+          </div>
+        </div>
+      </section>
+
+      <p id="notice" class="notice" role="status" hidden></p>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+    <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8fed755b76af443fa6fc9135d7a603e2"}'></script><!-- End Cloudflare Web Analytics -->
+  </body>
+</html>
