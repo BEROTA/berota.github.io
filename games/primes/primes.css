@@ -184,3 +184,8 @@ kbd {
 .stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: 13px; }
 .stats dt { color: var(--muted); }
 .stats dd { margin: 0; color: var(--gold); text-align: right; }
+.keyrow button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 12px; color: var(--muted); }
+.keyrow button.on { color: inherit; }
+.keyrow button:not(.on) i { opacity: 0.25; }
+.err:empty { display: none; }
+.fx .presets { flex: 1; }
