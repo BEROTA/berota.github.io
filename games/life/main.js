@@ -18,7 +18,7 @@
     { label: 'グラデーション', energy: false, chem: false, meta: false, grad: true },
     { label: 'スコア', energy: false, chem: false, meta: false, score: true },
   ];
-  // スコアの強さと r_max の段階（式は A = A が受ける力、a = a が受ける力。正 = 斥力）
+  // スコアの強さと r_max の段階（力の式 f は x = 自分、s = 相手。正 = 斥力）
   const KS = { n: 40, v: (i) => i * 0.05, def: 10 };
   const RM = { n: 35, v: (i) => (5 + i) / 10, def: 5 }, rqOf = (v) => Math.round(v * 10) - 5;   // r_max 0.5〜4、既定 1
   const NM3 = 5;   // 版 2・3 の ID でのモードの数（グラデーションより前のモード）
@@ -86,18 +86,20 @@
       { label: 'ランダム', seed: 3, K: 4 },
     ],
     [
-      // スコアの差が 1/3 より小さい組は近づき、大きい組は離れる
-      { label: '似た者どうし', f: { A: '3(A-a)-1', a: '3(A-a)-1', dec: '1/r' } },
-      // スコアの差が 1/3 より大きい組が近づく
-      { label: '違う者どうし', f: { A: '1-3(A-a)', a: '1-3(A-a)', dec: '1/r' } },
-      // 減衰が r = 0.25、0.75 で 0 になり、その間で負。粒子が等間隔に並ぶ
-      { label: '格子', f: { A: '-2a', a: '-2a', dec: 'cos(2pi r)' } },
-      // 似た者どうしで、遠いほど力が強い
-      { label: '遠いほど強い', f: { A: '3(A-a)-1', a: '3(A-a)-1', dec: 'r' } },
-      // A は a から逃げ、a は A を同じ強さで追う
-      { label: '追いかけ', f: { A: 'A-a', a: 'a-A', dec: '1/r' }, rm: 3 },
-      // 引力と斥力の大きさが組によって違う
-      { label: '不均衡', f: { A: 'A^2-a', a: 'a^2-A', dec: '1/r' }, rm: 3 },
+      // 相手のスコアだけで決まる。白い粒子が芯になって逃げ、青と赤が追う
+      { label: 'クラゲ', f: { f: 'cos(2pi s)', dec: '1/r' } },
+      // 大きい塊が小さい塊を食べる。r = 1 より遠いと引力と斥力が逆になる
+      { label: '魚', f: { f: 'cos(2pi s)+0.5cos(2pi x)', dec: '1-r' }, rm: 3 },
+      // 自分よりスコアが 1/8 ずれた相手との間で力が一番強い。追う向きが決まり、尾を引く
+      { label: '彗星', f: { f: 'cos(2pi(x-s-0.125))', dec: 'cos(2r)' }, rm: 1.5, k: 20 },
+      // 青と白の三日月が、赤い群れの間を進む
+      { label: '蛇', f: { f: 'sin(2pi(x-2s))', dec: 'sin(2r)' }, rm: 1.5 },
+      // 間隔を保った小さな塊が、まとまって動く
+      { label: '群れ', f: { f: '(x-0.5)-4(s-0.5)^2', dec: 'sin(4r)' }, rm: 2, k: 20 },
+      { label: '三角', f: { f: 'cos(4pi s)+0.5cos(2pi x)', dec: 'cos(2r)' }, rm: 1.5, k: 6 },
+      { label: '細胞', f: { f: 'cos(2pi x s)', dec: 'sin(pi r)' }, rm: 2, k: 5 },
+      // スコアが正反対の粒子が隣に並び、2 本の列になる
+      { label: '鎖', f: { f: 'cos(2pi(x-s))', dec: 'cos(2r)' }, rm: 1.5, k: 20 },
     ],
   ];
   const LIGHT_MODES = [['uniform', '一様'], ['random', 'ランダム'], ['spots', '移動'], ['daynight', '昼と夜']];
@@ -115,7 +117,7 @@
   // ---------- state ----------
   let mode = 0, K = 5, G = 1, tpl = null, seed = 1, N = 3000, speed = 3, running = true, timerIdx = 0, nextChange = Infinity;
   const qi = { mu: Q.mu.def, T: Q.T.def, light: Q.light.def };
-  let sf = Object.assign({}, PRESETS[MODES.findIndex((m) => m.score)][0].f), kq = KS.def, rq = RM.def;   // スコアの式、強さと r_max の段階
+  let sf = Object.assign({}, PRESETS[MODES.findIndex((m) => m.score)][0].f), kq = KS.def, rq = RM.def, rmin = 0.3;   // スコアの式、強さと r_max の段階、r_min
   let lightMode = 'spots', rules = null, S = null, pick = -1, clus = null, panelShown = true;
   const stats = { t: 0, light: 0, heat: 0, inRate: 0, outRate: 0, nb: 0, nc: 0, swim: 0 };
   const M = () => MODES[mode];
@@ -365,7 +367,7 @@
   function applyRules(newSeed, newK, keep, set) {
     seed = newSeed;
     if (M().score) {
-      rules = Life.makeScoreRules(sf, KS.v(kq), RM.v(rq)); tpl = null;
+      rules = Life.makeScoreRules(sf, KS.v(kq), RM.v(rq), rmin); tpl = null;
     } else if (M().grad) {
       rules = Life.makeGradRules(seed, newK);
       if (set) set(rules);
@@ -490,24 +492,27 @@
 
   // ---------- スコア: 式の入力、力の表（ヒートマップ）、減衰のグラフ ----------
   let fmsgTimer = 0;
-  function formulaInputs() { for (const k of FK) { $('f-' + k).value = sf[k]; $('f-' + k).classList.remove('bad'); } }
-  // 入力のたびに 3 つの式を読む。読めたら粒子はそのままで法則を作り直す。読めない式は赤枠と理由
+  function formulaInputs() { for (const k of FK) $('f-' + k).value = sf[k]; $('f-rmin').value = rmin; for (const k of [...FK, 'rmin']) $('f-' + k).classList.remove('bad'); }
+  // 入力のたびに式と r_min を読む。読めたら粒子はそのままで法則を作り直す。読めないものは赤枠と理由
   function formulaChanged() {
-    const nf = { A: $('f-A').value, a: $('f-a').value, dec: $('f-dec').value }, NAME = { A: 'A の式', a: 'a の式', dec: '減衰' };
+    const nf = { f: $('f-f').value, dec: $('f-dec').value }, rs = $('f-rmin').value.trim(), nr = rs === '' ? NaN : +rs;
     let err = '';
     for (const k of FK) {
-      try { Life.compile(nf[k], k === 'dec' ? ['r'] : ['A', 'a']); $('f-' + k).classList.remove('bad'); }
-      catch (e) { $('f-' + k).classList.add('bad'); if (!err) err = `${NAME[k]}：${e.message}`; }
+      try { Life.compile(nf[k], k === 'dec' ? ['r'] : ['x', 's']); $('f-' + k).classList.remove('bad'); }
+      catch (e) { $('f-' + k).classList.add('bad'); if (!err) err = `${k === 'dec' ? '減衰' : '力'}：${e.message}`; }
     }
+    const ok = Number.isFinite(nr) && nr >= 0;
+    $('f-rmin').classList.toggle('bad', !ok);
+    if (!ok && !err) err = `r_min：0 以上の数を入れてください。${rs === '' ? '今は空です' : `今は ${rs}`}`;
     if (err) { scoreMsg(err, true); return; }
-    sf = nf; applyRules(seed, 0, true);
+    sf = nf; rmin = nr; applyRules(seed, 0, true);
   }
   function scoreMsg(text, bad) { const m = $('f-msg'); m.textContent = text; m.classList.toggle('err', !!bad); }
   function drawScore() {
     const R = rules;
     if (!R || !R.score) return;
-    scoreMsg(R.fmax === 0 ? 'A と a の式がどの組でも 0 なので、力はありません' : R.bad ? `計算できない値（0 で割るなど）が ${R.bad} 個あり、0 にしました` : '', R.bad > 0 || R.fmax === 0);
-    // 受ける力の表: 縦 = 受ける粒子のスコア（下が 0）、横 = 相手のスコア。対角線より左上が A の式、右下が a の式。緑 = 近づく、赤 = 離れる
+    scoreMsg(R.fmax === 0 ? '力の式がどの組でも 0 なので、力はありません' : R.bad ? `計算できない値（0 で割るなど）が ${R.bad} 個あり、0 にしました` : '', R.bad > 0 || R.fmax === 0);
+    // 受ける力の表: 縦 = 受ける粒子のスコア（下が 0）、横 = 相手のスコア。緑 = 近づく、赤 = 離れる
     const fm = $('fmap'), K = R.K, s = R.k > 0 ? 1 / R.k : 0;
     if (fm.width !== K) { fm.width = K; fm.height = K; }
     const c = fm.getContext('2d'), img = c.createImageData(K, K), d = img.data;
@@ -517,20 +522,20 @@
       d[o] = 20 + (col[0] - 20) * w; d[o + 1] = 22 + (col[1] - 22) * w; d[o + 2] = 44 + (col[2] - 44) * w; d[o + 3] = 255;
     }
     c.putImageData(img, 0, 0);
-    // 減衰: 横 = r（0〜r_max）、縦 = そろえた値（-1〜1）。灰色 = 共通の反発だけが働く範囲（r < 0.3）
+    // 減衰: 横 = r（0〜r_max）、縦 = そろえた値（-1〜1）。灰色 = 共通の反発だけが働く範囲（r < r_min）
     const fd = $('fdec'), dpr = devicePixelRatio || 1, W = fd.clientWidth, H = fd.clientHeight;
     if (W < 20) return;
     if (fd.width !== Math.round(W * dpr)) { fd.width = Math.round(W * dpr); fd.height = Math.round(H * dpr); }
-    const g = fd.getContext('2d'), G = R.gtab, NG = G.length - 1, rm = R.rmax, sig = Life.DEFAULTS.sigma, X = (r) => 4 + (W - 8) * r / rm, Y = (v) => H / 2 - (H / 2 - 6) * v;
+    const g = fd.getContext('2d'), G = R.gtab, NG = G.length - 1, rm = R.rmax, sig = Math.min(R.rmin, rm), X = (r) => 4 + (W - 8) * r / rm, Y = (v) => H / 2 - (H / 2 - 6) * v;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     g.fillStyle = '#1b1d36'; g.fillRect(X(0), 0, X(sig) - X(0), H);
     g.strokeStyle = '#2c3052'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(0), Y(0) + 0.5); g.lineTo(X(rm), Y(0) + 0.5); g.stroke();
     g.strokeStyle = '#ffd23f'; g.lineWidth = 1.5; g.beginPath();
-    const q0 = Math.ceil(sig / rm * NG - 0.5);   // 中心が r >= 0.3 の最初の区間
+    const q0 = Math.ceil(sig / rm * NG - 0.5);   // 中心が r >= r_min の最初の区間
     for (let q = q0; q < NG; q++) { const x = X((q + 0.5) / NG * rm), y = Y(G[q]); if (q === q0) g.moveTo(x, y); else g.lineTo(x, y); }
     g.stroke();
     g.fillStyle = '#8f95b8'; g.font = '10px sans-serif'; g.textBaseline = 'bottom';
-    g.textAlign = 'left'; g.fillText('0', X(0) + 1, H - 1); g.textAlign = 'center'; if (X(sig) - X(0) > 14) g.fillText('0.3', X(sig), H - 1);
+    g.textAlign = 'left'; g.fillText('0', X(0) + 1, H - 1); g.textAlign = 'center'; if (X(sig) - X(0) > 14 && X(rm) - X(sig) > 20) g.fillText(String(sig), X(sig), H - 1);
     g.textAlign = 'right'; g.fillText(String(rm), X(rm), H - 1);
   }
 
@@ -600,34 +605,42 @@
     o.rules = Life.makeGradRules(1, n); o.rules.peaks = peaks; o.rules.P = P; Life.gradTable(o.rules);
     return o;
   }
-  // 版 6（スコア）: 摩擦、温度、強さ、r_max、3 つの式（A、a、減衰。文字は空白〜~ の 95 字、長さ 200 まで）。末尾に印
-  // 版 5（引力と斥力の式）も読む。A と a の式は どちらも 斥力 − 引力、r_max は 1
-  const STAG5 = 5353, STAG = 6363, FCH = 96, FLEN5 = 81, FLEN = 201, FK = ['A', 'a', 'dec'], FK5 = ['att', 'rep', 'dec'];
+  // 版 7（スコア）: 摩擦、温度、強さ、r_max、力の式、減衰、r_min（文字は空白〜~ の 95 字、長さ 200 まで）。末尾に印
+  // 版 6（A と a の式）、版 5（引力と斥力の式、r_max は 1）も読み、x と s の式に直す
+  const STAGS = { 5353: 5, 6363: 6, 7373: 7 }, FCH = 96, FLEN = 201, FK = ['f', 'dec'], FKV = { 5: ['att', 'rep', 'dec'], 6: ['A', 'a', 'dec'], 7: ['f', 'dec', 'rmin'] };
+  // A（大きい方）と a（小さい方）の式 → x（自分）と s（相手）の式。2 つの式が同じ形にならなければ sign で切り替える
+  function toXS(A, a) {
+    const sub = (t, u, v) => t.replace(/(?<![A-Za-z_])[Aa](?![A-Za-z_])/g, (c) => (c === 'A' ? u : v)), p = sub(A, 'x', 's'), q = sub(a, 's', 'x');
+    const fp = Life.compile(p, ['x', 's']), fq = Life.compile(q, ['x', 's']);
+    let same = true;
+    for (let x = 0; x <= 1; x += 0.05) for (let s = 0; s <= 1; s += 0.05) { const d = Math.abs(fp({ x, s }) - fq({ x, s })); if (d > 1e-9) same = false; }
+    if (same) return p;
+    return A === a ? sub(A, 'max(x,s)', 'min(x,s)') : `(1+sign(x-s))/2*(${p})+(1-sign(x-s))/2*(${q})`;
+  }
   function encodeScore(st) {
     let X = 0n;
-    const push = (v, r) => { X = X * BigInt(r) + BigInt(v); }, R = st.rules;
-    push(6, 10); push(st.qi.mu, Q.mu.n + 1); push(st.qi.T, Q.T.n + 1); push(Math.round(R.k / KS.v(1)), KS.n + 1); push(rqOf(R.rmax), RM.n + 1);
-    for (const k of FK) {
-      const t = R.f[k].slice(0, FLEN - 1);
+    const push = (v, r) => { X = X * BigInt(r) + BigInt(v); }, R = st.rules, f0 = { f: R.f.f, dec: R.f.dec, rmin: String(R.rmin) };
+    push(7, 10); push(st.qi.mu, Q.mu.n + 1); push(st.qi.T, Q.T.n + 1); push(Math.round(R.k / KS.v(1)), KS.n + 1); push(rqOf(R.rmax), RM.n + 1);
+    for (const k of FKV[7]) {
+      const t = f0[k].slice(0, FLEN - 1);
       for (const ch of t) { const c = ch.charCodeAt(0); push(c >= 32 && c < 127 ? c - 31 : 1, FCH); }
       push(t.length, FLEN);
     }
-    push(STAG, 10000);
+    push(7373, 10000);
     return fmtID(X);
   }
   function decodeScore(X) {
     const pop = (r) => { const v = Number(X % BigInt(r)); X /= BigInt(r); return v; };
-    const tag = pop(10000), v5 = tag === STAG5;
-    if (!v5 && tag !== STAG) return null;
-    const f0 = {}, L = v5 ? FLEN5 : FLEN;
-    for (const k of (v5 ? FK5 : FK).slice().reverse()) { const n = pop(L); let t = ''; for (let q = 0; q < n; q++) { const c = pop(FCH); if (c < 1) return null; t = String.fromCharCode(c + 31) + t; } f0[k] = t; }
-    const d5 = v5 ? `${f0.rep}-${/[+-]/.test(f0.att) ? `(${f0.att})` : f0.att}` : '';   // 斥力は先頭なのでかっこ不要
-    const f = v5 ? { A: d5, a: d5, dec: f0.dec } : { A: f0.A, a: f0.a, dec: f0.dec };
-    const rq2 = v5 ? RM.def : pop(RM.n + 1);
-    const kq2 = pop(KS.n + 1), o = { qi: { light: Q.light.def }, G: 1, tpl: null, seed: 1, K: 5, lightMode: 'spots', timerIdx: 0, mode: MODES.findIndex((m) => m.score), sf: f, kq: kq2, rq: rq2 };
+    const ver = STAGS[pop(10000)];
+    if (!ver) return null;
+    const f0 = {}, L = ver === 5 ? 81 : FLEN;
+    for (const k of FKV[ver].slice().reverse()) { const n = pop(L); let t = ''; for (let q = 0; q < n; q++) { const c = pop(FCH); if (c < 1) return null; t = String.fromCharCode(c + 31) + t; } f0[k] = t; }
+    if (ver === 5) f0.A = f0.a = `${f0.rep}-${/[+-]/.test(f0.att) ? `(${f0.att})` : f0.att}`;   // 斥力は先頭なのでかっこ不要
+    const rmin2 = ver === 7 ? +f0.rmin : 0.3, rq2 = ver === 5 ? RM.def : pop(RM.n + 1), kq2 = pop(KS.n + 1);
+    const o = { qi: { light: Q.light.def }, G: 1, tpl: null, seed: 1, K: 5, lightMode: 'spots', timerIdx: 0, mode: MODES.findIndex((m) => m.score), kq: kq2, rq: rq2, rmin: rmin2 };
     o.qi.T = pop(Q.T.n + 1); o.qi.mu = pop(Q.mu.n + 1);
-    if (pop(10) !== (v5 ? 5 : 6) || X !== 0n) return null;
-    try { o.rules = Life.makeScoreRules(f, KS.v(kq2), RM.v(rq2)); } catch (e) { return null; }
+    if (pop(10) !== ver || X !== 0n || !(rmin2 >= 0)) return null;
+    try { o.sf = { f: ver === 7 ? f0.f : toXS(f0.A, f0.a), dec: f0.dec }; o.rules = Life.makeScoreRules(o.sf, KS.v(kq2), RM.v(rq2), rmin2); } catch (e) { return null; }
     return o;
   }
   function encodeState(st) {
@@ -675,12 +688,12 @@
     if (!o) { $('rid').classList.add('bad'); return false; }
     mode = o.mode; timerIdx = o.timerIdx; lightMode = o.lightMode; Object.assign(qi, o.qi);
     seed = o.seed; K = o.K; rules = o.rules; G = rules.G; tpl = G > 1 ? rules.tpl.slice() : null;
-    if (o.sf) { sf = o.sf; kq = o.kq; rq = o.rq; formulaInputs(); }
+    if (o.sf) { sf = o.sf; kq = o.kq; rq = o.rq; rmin = o.rmin; formulaInputs(); }
     setModeClass(); setPalette(); buildPresets(); syncParams(); kindSlider.sync(); sysSlider.sync(); buildSystems(); restart(); buildRulesUI(); showID(); markPreset();
     return true;
   }
   function presetState(pr, m) {
-    if (MODES[m].score) return { mode: m, K: 5, seed: 1, qi: Object.assign({ mu: Q.mu.def, T: Q.T.def, light: Q.light.def }, pr.q || {}), lightMode: 'spots', timerIdx: 0, rules: Life.makeScoreRules(pr.f, KS.v(pr.k ?? KS.def), pr.rm || 1), G: 1, tpl: null };
+    if (MODES[m].score) return { mode: m, K: 5, seed: 1, qi: Object.assign({ mu: Q.mu.def, T: Q.T.def, light: Q.light.def }, pr.q || {}), lightMode: 'spots', timerIdx: 0, rules: Life.makeScoreRules(pr.f, KS.v(pr.k ?? KS.def), pr.rm || 1, pr.rmin ?? 0.3), G: 1, tpl: null };
     if (MODES[m].grad) {
       const R = Life.makeGradRules(pr.seed, pr.K);
       if (pr.set) pr.set(R);
@@ -723,7 +736,7 @@
     const st = presetState(pr, mode);
     Object.assign(qi, st.qi); lightMode = st.lightMode;
     G = pr.G || 1; tpl = pr.tpl || null;
-    if (M().score) { sf = Object.assign({}, pr.f); kq = pr.k ?? KS.def; rq = rqOf(pr.rm || 1); formulaInputs(); }
+    if (M().score) { sf = Object.assign({}, pr.f); kq = pr.k ?? KS.def; rq = rqOf(pr.rm || 1); rmin = pr.rmin ?? 0.3; formulaInputs(); }
     syncParams(); applyRules(pr.seed, pr.K, false, pr.set); running = true; updatePlay();
   }
   function buildPresets() {
@@ -778,7 +791,7 @@
     bindPeaks();
     sliders.push(buildSlider({ label: '強さ', min: 0, max: KS.n, fmt: (i) => KS.v(i).toFixed(2) }, 'p-k', () => kq, (v) => { kq = v; if (rules && rules.score) applyRules(seed, 0, true); }));
     sliders.push(buildSlider({ label: 'r_max', min: 0, max: RM.n, fmt: (i) => RM.v(i).toFixed(1) }, 'p-rm', () => rq, (v) => { rq = v; if (rules && rules.score) applyRules(seed, 0, true); }));
-    for (const k of FK) $('f-' + k).addEventListener('input', () => { clearTimeout(fmsgTimer); fmsgTimer = setTimeout(formulaChanged, 250); });
+    for (const k of [...FK, 'rmin']) $('f-' + k).addEventListener('input', () => { clearTimeout(fmsgTimer); fmsgTimer = setTimeout(formulaChanged, 250); });
     addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
       if (e.code === 'Space') { e.preventDefault(); running = !running; updatePlay(); }
