@@ -101,113 +101,6 @@
     R.w = w;
   }
 
-  // ---------- 式: 利用者が書いた式を読む（eval は使わない。ID から読んだ式でも安全）----------
-  // 使えるもの: 数、vars の名前（大文字と小文字は別）、+ - * / ^、かっこ、pi、e、FUN の関数。かけ算の * は省略可（2A、2pi r）
-  const FUN = { sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, log: Math.log, sqrt: Math.sqrt, abs: Math.abs, tanh: Math.tanh, min: Math.min, max: Math.max, pow: Math.pow, sign: Math.sign };
-  function compile(src, vars) {
-    // 字句: 数、名前、記号。空白は区切りだけ（2pi r = 2 × pi × r）
-    const str = String(src), tk = [];
-    const fail = (m) => { throw new Error(m); };
-    for (let p = 0; p < str.length;) {
-      const c = str[p];
-      if (/\s/.test(c)) { p++; continue; }
-      const num = /^(\d+\.?\d*|\.\d+)/.exec(str.slice(p)), id = /^[A-Za-z_]+/.exec(str.slice(p));
-      if (num) { tk.push({ k: 'n', v: +num[0], p }); p += num[0].length; }
-      else if (id) { tk.push({ k: 'i', v: id[0], p }); p += id[0].length; }
-      else if ('+-*/^(),'.includes(c)) { tk.push({ k: c, p }); p++; }
-      else fail(`${p + 1} 文字目の「${c}」は使えません`);
-    }
-    if (!tk.length) fail('式が空です');
-    let i = 0;
-    const kind = () => (tk[i] ? tk[i].k : '');
-    const bad = () => fail(tk[i] ? `${tk[i].p + 1} 文字目の「${tk[i].k === 'i' ? tk[i].v : tk[i].k === 'n' ? tk[i].v : tk[i].k}」は使えません` : '式が途中で終わっています');
-    function expr() {
-      let f = term();
-      while (kind() === '+' || kind() === '-') { const op = tk[i++].k, a = f, b = term(); f = op === '+' ? (v) => a(v) + b(v) : (v) => a(v) - b(v); }
-      return f;
-    }
-    function term() {
-      let f = unary();
-      for (;;) {
-        const c = kind();
-        if (c === '*' || c === '/') { i++; const a = f, b = unary(); f = c === '*' ? (v) => a(v) * b(v) : (v) => a(v) / b(v); }
-        else if (c === 'n' || c === 'i' || c === '(') { const a = f, b = unary(); f = (v) => a(v) * b(v); }   // 2A、2(A+a)、2pi r
-        else return f;
-      }
-    }
-    function unary() {
-      if (kind() === '-') { i++; const g = unary(); return (v) => -g(v); }
-      if (kind() === '+') { i++; return unary(); }
-      const b = atom();
-      if (kind() === '^') { i++; const x = unary(); return (v) => Math.pow(b(v), x(v)); }
-      return b;
-    }
-    function close() { if (kind() !== ')') { if (!tk[i]) fail('かっこが閉じていません'); bad(); } i++; }
-    function atom() {
-      const t = tk[i];
-      if (!t) fail('式が途中で終わっています');
-      if (t.k === '(') { i++; const f = expr(); close(); return f; }
-      if (t.k === 'n') { i++; const x = t.v; return () => x; }
-      if (t.k !== 'i') bad();
-      const name = t.v; i++;
-      if (vars.includes(name)) return (v) => v[name];
-      if (name === 'pi') return () => Math.PI;
-      if (name === 'e') return () => Math.E;
-      if (FUN[name]) {
-        if (kind() !== '(') fail(`${name} のあとに ( を書いてください`);
-        i++; const args = [expr()];
-        while (kind() === ',') { i++; args.push(expr()); }
-        close();
-        const fn = FUN[name];
-        return args.length === 1 ? (v) => fn(args[0](v)) : (v) => fn(...args.map((g) => g(v)));
-      }
-      fail(`「${name}」は使えません。使える名前: ${vars.join('、')}、pi、e、${Object.keys(FUN).join(' ')}。かけ算は ${vars[0]}*${vars[vars.length - 1]} か ${vars[0]} ${vars[vars.length - 1]} と書く`);
-    }
-    const f = expr();
-    if (i < tk.length) bad();
-    return f;
-  }
-
-  // ---------- スコア: 粒子ごとに 0〜1 のスコア（101 段階、t = 0..100）。結合なし ----------
-  // 粒子が相手から受ける力 = 式 f.f（x = 自分のスコア、s = 相手のスコア。正 = 斥力、負 = 引力）× 減衰 f.dec（r = 距離）
-  // r_min より近いと共通の反発だけ、r_max より遠いと力はない
-  // 力の表は最大の絶対値を 1、減衰は r = 0.3〜r_max での最大の絶対値を 1 にそろえ（r_min を変えてもほかの距離の力は同じ）、強さ k をかける
-  // r < 0.3 の減衰は ±GCAP まで（1/r などが r = 0 で無限大になるため）
-  const NGT = 512, GCAP = 10;
-  function makeScoreRules(f, k, rmax = 1, rmin = DEFAULTS.sigma) {
-    const K = GQ;
-    const R = {
-      seed: 1, K, score: true, mat: false, f: Object.assign({}, f), k, rmax, rmin, A: [], gtab: new Float32Array(NGT + 1), bad: 0, bond: [], react: [], drain: [], eat: [],
-      maxdeg: new Array(K).fill(0), eps: new Array(K).fill(0), light: new Array(K).fill(0),
-      spawn: new Array(K).fill(-1), every: new Array(K).fill(5), life: new Array(K).fill(0), G: 1, grp: new Array(K).fill(0), tpl: [],
-    };
-    for (let a = 0; a < K; a++) { R.A.push(new Float32Array(K)); R.bond.push(new Array(K).fill(false)); R.react.push(new Array(K).fill(-1)); R.drain.push(new Array(K).fill(false)); R.eat.push(new Array(K).fill(false)); }
-    scoreTable(R);
-    return R;
-  }
-  // 式から表を作り直す。式が読めなければ例外。計算できない値（0 で割るなど）は 0 にして R.bad に数える
-  function scoreTable(R) {
-    const fs = compile(R.f.f, ['x', 's']), dec = compile(R.f.dec, ['r']);
-    const K = R.K, F = R.A, rm = R.rmax; let mx = 0, bad = 0;
-    // F[i][j] = スコア i の粒子がスコア j の粒子へ近づく強さ（step の向き。式の正 = 斥力なので符号を反対にする）
-    for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) {
-      let v = fs({ x: i / (K - 1), s: j / (K - 1) });
-      if (!Number.isFinite(v)) { v = 0; bad++; }
-      F[i][j] = -v; mx = Math.max(mx, Math.abs(v));
-    }
-    const G = R.gtab; let gm = 0;
-    for (let q = 0; q <= NGT; q++) {
-      const r = (q + 0.5) / NGT * rm;
-      let g = r < Math.min(R.rmin, DEFAULTS.sigma) ? 0 : dec({ r });
-      if (!Number.isFinite(g)) { g = 0; bad++; }
-      G[q] = g; if (r >= DEFAULTS.sigma) gm = Math.max(gm, Math.abs(g));
-    }
-    const s = mx > 0 ? R.k / mx : 0;
-    for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) F[i][j] *= s;
-    if (gm > 0) for (let q = 0; q <= NGT; q++) G[q] = Math.max(-GCAP, Math.min(GCAP, G[q] / gm));
-    R.bad = bad; R.fmax = mx;
-  }
-
   // ---------- 系: 種類のまとまり。系ごとに体のつくりの型を 1 つ持つ ----------
   // 同じ系の種類どうしだけが結合する（1 つの系 = 1 種類の生き物）。系どうしの引力・斥力は系の組ごとに 1 つの値。
   // 反応・生む は系の中だけ、エネルギーを奪う・消す は系の間だけ。材料（mat の種類 0）はどの系にも属さない
@@ -447,10 +340,9 @@
   // ---------- one time step ----------
   function step(S) {
     const { N, W, H, x, y, vx, vy, fx, fy, t, u, bonds, p, rnd } = S, R = S.rules;
-    const dt = p.dt, hw = W / 2, hh = H / 2, sig = R.score ? R.rmin : p.sigma, UH = p.UH, UMAX = p.UMAX, EN = p.energy, CH = p.chem, ME = p.meta;
+    const dt = p.dt, hw = W / 2, hh = H / 2, sig = p.sigma, UH = p.UH, UMAX = p.UMAX, EN = p.energy, CH = p.chem, ME = p.meta;
     if (EN) updateLight(S);
-    // 相互作用の半径: スコアは r_max と r_min の大きい方（周期境界で同じ組を 2 回数えないよう、短い辺の 1/3 まで）、ほかは 1
-    const rc = R.score ? Math.min(Math.max(R.rmax, R.rmin), W / 3, H / 3) : 1, cs = Math.max(1, rc), GW = Math.floor(W / cs), GH = Math.floor(H / cs);
+    const GW = S.GW, GH = S.GH;
     buildGrid(S, GW, GH);
     fx.fill(0); fy.fill(0);
     let heat = 0, gain = 0;
@@ -482,8 +374,7 @@
 
     // 近くの粒子との相互作用（半径 rc 以内）。各組を 1 回だけ調べ、両方の粒子に力を足す
     // マス (cx, cy) と、自分 + 右・左下・下・右下の 4 マスの組（周期境界は座標をずらして扱う）
-    const { cellStart, order } = S, BX0 = S.bx, BY0 = S.by, A = R.A, Fc = p.Fc, F0 = p.F0, rC2 = p.rContact * p.rContact, w1 = 1 / (1 - sig), rc2 = rc * rc;
-    const GT = R.gtab || null, NG = GT ? (GT.length - 1) / R.rmax : 0;   // スコア: 距離の形は表（減衰の式、r = 0〜r_max）、ほかは三角形
+    const { cellStart, order } = S, BX0 = S.bx, BY0 = S.by, A = R.A, Fc = p.Fc, F0 = p.F0, rC2 = p.rContact * p.rContact, w1 = 1 / (1 - sig);
     const act = S._act && S._act.length >= N ? S._act : (S._act = new Float32Array(S.cap));
     for (let i = 0; i < N; i++) act[i] = EN ? u[i] / (u[i] + UH) : 1;
     BX0.fill(0); BY0.fill(0);
@@ -500,13 +391,13 @@
           for (let q2 = k === 0 ? q + 1 : cellStart[c1]; q2 < e1; q2++) {
             const j = order[q2];
             const dx = x[j] - xi, dy = y[j] - yi, r2 = dx * dx + dy * dy;
-            if (r2 >= rc2 || r2 < 1e-10) continue;
+            if (r2 >= 1 || r2 < 1e-10) continue;
             const r = Math.sqrt(r2), ex = dx / r, ey = dy / r;
             if (r < sig) { const f = Fc * (r / sig - 1); fx[i] += f * ex; fy[i] += f * ey; fx[j] -= f * ex; fy[j] -= f * ey; }   // 共通の反発
             else {
               const ti = t[i], tj = t[j], ki = A[ti][tj], kj = A[tj][ti];
               if (ki !== 0 || kj !== 0) {
-                const sh = GT ? F0 * GT[(r * NG) | 0] : F0 * (1 - Math.abs(2 * r - 1 - sig) * w1);
+                const sh = F0 * (1 - Math.abs(2 * r - 1 - sig) * w1);
                 if (ki !== 0) { const f = act[i] * ki * sh; BX0[i] += f * ex; BY0[i] += f * ey; }
                 if (kj !== 0) { const f = act[j] * kj * sh; BX0[j] -= f * ex; BY0[j] -= f * ey; }
               }
@@ -632,5 +523,5 @@
     return e + 0.5 * nb * S.p.Ea;
   }
 
-  root.Life = { MB, EVERY, LIFE, DEFAULTS, TPL, SIG, sigIndex, FUN, mulberry32, makeRules, makeGradRules, gradTable, compile, makeScoreRules, scoreTable, create, step, sweep, clusters, stored };
+  root.Life = { MB, EVERY, LIFE, DEFAULTS, TPL, SIG, sigIndex, mulberry32, makeRules, makeGradRules, gradTable, create, step, sweep, clusters, stored };
 })(typeof window !== 'undefined' ? window : globalThis);

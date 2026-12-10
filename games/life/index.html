@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="life.css?v=6">
+<link rel="stylesheet" href="life.css?v=7">
 <link rel="stylesheet" href="../compact.css?v=3">
 </head>
 <body>
@@ -34,26 +34,12 @@
 
     <h2>プリセット</h2>
     <div id="presets" class="presets"></div>
-    <div class="buttons row" data-need="noscore"><button id="new-rules">新しい法則</button></div>
+    <div class="buttons row"><button id="new-rules">新しい法則</button></div>
     <label class="inline idrow">ID <input type="text" id="rid" inputmode="numeric" spellcheck="false"></label>
     <section data-need="grad">
       <h2>ピーク</h2>
       <p class="note">空いた所をクリックで追加<br>ドラッグ 左右で位置、上下で幅<br>右クリックで削除</p>
       <canvas id="peaks"></canvas>
-    </section>
-    <section data-need="score">
-      <h2>式</h2>
-      <p class="note">x 自分のスコア　s 相手のスコア　r 距離<br>正 斥力　負 引力</p>
-      <label class="inline fx"><span>力</span><input type="text" id="f-f" maxlength="200" spellcheck="false" autocomplete="off"></label>
-      <label class="inline fx"><span>減衰</span><input type="text" id="f-dec" maxlength="200" spellcheck="false" autocomplete="off"></label>
-      <label class="inline fx"><span>r_min</span><input type="text" id="f-rmin" inputmode="decimal" maxlength="12" spellcheck="false" autocomplete="off"></label>
-      <p id="f-msg" class="note"></p>
-      <div id="p-k"></div>
-      <div id="p-rm"></div>
-      <div class="fplots">
-        <figure><figcaption>受ける力</figcaption><canvas id="fmap"></canvas></figure>
-        <figure><figcaption>減衰（距離 r）</figcaption><canvas id="fdec"></canvas></figure>
-      </div>
     </section>
     <div id="kinds" data-need="nograd"></div>
     <div id="p-G" data-need="nograd"></div>
@@ -61,7 +47,7 @@
       <p class="note">型をクリックで変更</p>
       <div id="systems"></div>
     </div>
-    <div id="p-timer" data-need="noscore"></div>
+    <div id="p-timer"></div>
 
     <section data-need="energy">
       <h2>光</h2>
@@ -74,7 +60,7 @@
     <div id="p-mu"></div>
     <div id="p-T"></div>
 
-    <section data-need="noscore">
+    <section>
       <h2>法則</h2>
       <p class="note">マスをクリックで変更</p>
       <h3>引力と斥力</h3>
@@ -142,17 +128,6 @@
         <dt>割合</dt><dd>粒子が持つ各ピークの要素。その種類での各ピークのガウス分布の値を、合計 1 になるように割ったもの。粒子をクリックで表示。</dd>
         <dt>種類どうしの力</dt><dd>種類 a が種類 b から受ける強さ ＝ Σ（a の k の割合）×（表の k → l）×（b の l の割合）。</dd>
       </div>
-      <div data-need="score">
-        <dt>スコア</dt><dd>粒子ごとの 0〜1 の数。0 は青、0.5 は白、1 は赤。粒子のスコアはランダム。結合はしない。</dd>
-        <dt>x と s</dt><dd>x は力を受ける粒子のスコア、s は相手のスコア。</dd>
-        <dt>力</dt><dd>粒子が相手から受ける力の式。正は斥力で離れ、負は引力で近づく。力の大きさは 式 × 減衰。</dd>
-        <dt>受ける力</dt><dd>縦が力を受ける粒子のスコア x、横が相手のスコア s の表。緑は近づき、赤は離れる。</dd>
-        <dt>減衰</dt><dd>距離 r の式。r_min より遠く、r_max より近い所で働く。</dd>
-        <dt>r_min</dt><dd>0 以上の数。これより近い粒子どうしは、式と関係なく反発する。0 にすると反発はなく、どこまで近くても式の力が働く。</dd>
-        <dt>r_max</dt><dd>力が届く距離。0.5〜4。粒子どうしの間隔は平均 0.8 くらい。画面の短い辺の 1/3 より長いときは 1/3 まで。</dd>
-        <dt>強さ</dt><dd>力の大きさ。力の式はいちばん大きい値を 1、減衰は r = 0.3〜r_max でいちばん大きい所を 1 にそろえ、強さをかける。r が 0.3 より近い所の減衰は 10 まで。</dd>
-        <dt>式に使えるもの</dt><dd>数、x、s、r、+ − * / ^（べき）、かっこ、pi、e、sin cos tan exp log sqrt abs tanh min max pow sign（正なら 1、負なら −1、0 なら 0）。かけ算の * は省略できる（2x、2pi r）。</dd>
-      </div>
       <div data-need="energy">
         <dt>内部エネルギー</dt><dd>粒子がためているエネルギー。光を吸うと増え、引力と斥力で動くと減る。明るい粒子ほど多い。</dd>
         <dt>光</dt><dd>内部エネルギーの源。黄色い場所ほど明るい。</dd>
@@ -189,8 +164,8 @@
 </aside>
 <button id="show" class="show-panel" hidden>設定</button>
 
-<script src="sim.js?v=11"></script>
-<script src="main.js?v=13"></script>
+<script src="sim.js?v=12"></script>
+<script src="main.js?v=14"></script>
 <script src="../hud.js"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8fed755b76af443fa6fc9135d7a603e2"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一般化 Particle Life | BEROTA</title>
+<meta name="description" content="粒子どうしの力を 1 本の式 F(x, s, r) で決める Particle Life。種類の数を決めた離散と、0〜1 の連続を行き来できます。">
+<link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glife.css?v=1">
+<link rel="stylesheet" href="../compact.css?v=3">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud"></div>
+<div id="pick" hidden></div>
+
+<aside id="panel">
+  <a class="back" href="../../">← BEROTA</a>
+  <h1>一般化 Particle Life</h1>
+  <div class="tabs"><button data-tab="set" class="on">設定</button><button data-tab="words">用語解説</button></div>
+
+  <div id="tab-set">
+    <div class="buttons">
+      <button id="play" class="primary">一時停止</button>
+      <button id="restart">最初から</button>
+      <button id="hide">設定を隠す</button>
+    </div>
+
+    <h2>スコア</h2>
+    <div id="modes" class="presets"><button data-disc="1">離散</button><button data-disc="">連続</button></div>
+    <div id="p-n" data-need="disc"></div>
+
+    <h2>プリセット</h2>
+    <div id="presets" class="presets"></div>
+    <label class="inline idrow">ID <input type="text" id="rid" inputmode="numeric" spellcheck="false"></label>
+
+    <section data-need="disc">
+      <h2>相互作用</h2>
+      <p class="note">行 受ける側 x　列 相手 s<br><span class="r">正 斥力</span>　<span class="g">負 引力</span></p>
+      <div id="matrix"></div>
+      <label class="inline fx"><span>減衰</span><input type="text" id="f-g" maxlength="200" spellcheck="false" autocomplete="off"></label>
+      <div class="buttons row"><button id="random">乱数</button></div>
+    </section>
+
+    <h2>力の式 F(x, s, r)</h2>
+    <p class="note">x 自分のスコア　s 相手のスコア　r 距離<br>正 斥力　負 引力</p>
+    <textarea id="f-F" rows="4" maxlength="4000" spellcheck="false" autocomplete="off"></textarea>
+    <p id="f-msg" class="note"></p>
+    <label class="inline fx"><span>r_min</span><input type="text" id="f-rmin" inputmode="decimal" maxlength="12" spellcheck="false" autocomplete="off"></label>
+    <div id="p-k"></div>
+    <div id="p-rm"></div>
+    <div class="fplots">
+      <figure><figcaption id="cap-map"></figcaption><canvas id="fmap"></canvas></figure>
+      <figure><figcaption id="cap-r"></figcaption><canvas id="fcurve"></canvas></figure>
+    </div>
+
+    <h2>摩擦と温度</h2>
+    <div id="p-mu"></div>
+    <div id="p-T"></div>
+
+    <h2>粒子と表示</h2>
+    <div id="p-N"></div>
+    <div id="p-speed"></div>
+
+    <p class="keys"><kbd>Space</kbd> 一時停止　<kbd>R</kbd> 最初から　<kbd>H</kbd> 設定<br>
+    <span data-need="disc"><kbd>N</kbd> 乱数　</span>ホイール 拡大・縮小　右ドラッグ 移動<br>左ドラッグ かき混ぜ　クリック スコアを調べる</p>
+  </div>
+
+  <div id="tab-words" hidden>
+    <dl class="words">
+      <dt>一般化 Particle Life</dt><dd>粒子どうしの力を 1 本の式 F(x, s, r) で決める Particle Life。離散では、種類どうしの引力と斥力を決める普通の Particle Life になる。</dd>
+      <dt>スコア</dt><dd>粒子ごとの 0〜1 の数。0 は青、0.5 は白、1 は赤。</dd>
+      <dt>離散</dt><dd>スコアは、0〜1 に等間隔に並んだ n 通り。3 種類なら 0、1/2、1。</dd>
+      <dt>連続</dt><dd>スコアは 0〜1 のランダムな数。</dd>
+      <dt>x、s、r</dt><dd>x は力を受ける粒子のスコア、s は相手のスコア、r は 2 つの粒子の距離。</dd>
+      <dt>F(x, s, r)</dt><dd>粒子が相手から受ける力。正は斥力で離れ、負は引力で近づく。r_min より遠く、r_max より近い所で働く。−10〜10 の外の値は −10 と 10 になる。</dd>
+      <dt>相互作用</dt><dd>離散で、行の種類が列の種類から受ける力。減衰がいちばん大きい距離での F の値。</dd>
+      <dt>減衰</dt><dd>相互作用が距離 r で弱まる形。いちばん大きい所を 1 にそろえて使う。</dd>
+      <dt>離散の式</dt><dd>F ＝ 減衰 × Σ c_kl cos(kπx) cos(lπs)。k と l は 0〜n−1。係数 c_kl は、F が相互作用の表と同じ値になるように決まる。</dd>
+      <dt>離散と連続の切り替え</dt><dd>式はそのままで、粒子が初期位置に戻る。連続から離散では、式に離散のスコアを入れた値が相互作用になる。</dd>
+      <dt>相互作用の変更</dt><dd>変えた分だけ、式に cos の項を足す。</dd>
+      <dt>減衰の変更</dt><dd>今の相互作用と新しい減衰から、式を作り直す。</dd>
+      <dt>乱数</dt><dd>相互作用を −1〜1 の乱数にする。</dd>
+      <dt>左の図</dt><dd>距離 r での F。縦が x、横が s。緑は引力、赤は斥力。点は離散のスコア。クリックで右の図の x と s を選ぶ。</dd>
+      <dt>右の図</dt><dd>x と s の組の、距離 r ごとの F。上が斥力、下が引力。クリックで左の図の r を選ぶ。</dd>
+      <dt>r_min</dt><dd>0 以上の数。これより近い粒子どうしは、式と関係なく反発する。0 にすると反発はなく、どこまで近くても式の力が働く。</dd>
+      <dt>r_max</dt><dd>力が届く距離。0.5〜4。粒子どうしの間隔は平均 0.8 くらい。画面の短い辺の 1/3 より長いときは 1/3 まで。</dd>
+      <dt>強さ</dt><dd>F にかける数。</dd>
+      <dt>摩擦</dt><dd>粒子の速度が落ちる速さ。</dd>
+      <dt>温度</dt><dd>粒子がランダムに揺れる強さ。</dd>
+      <dt>ID</dt><dd>式と設定を表す番号。入力すると同じ式で始まる。粒子の配置は入らない。</dd>
+      <dt>式に使えるもの</dt><dd>数、x、s、r、+ − * / ^（べき）、かっこ、pi、e、sin cos tan exp log sqrt abs tanh min max pow sign（正なら 1、負なら −1、0 なら 0）。かけ算の * は省略できる（2x、2pi r）。</dd>
+    </dl>
+  </div>
+</aside>
+<button id="show" class="show-panel" hidden>設定</button>
+
+<script src="sim.js?v=1"></script>
+<script src="main.js?v=1"></script>
+<script src="../hud.js"></script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8fed755b76af443fa6fc9135d7a603e2"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

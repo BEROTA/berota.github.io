@@ -16,11 +16,7 @@
     { label: 'エネルギーと反応', energy: true, chem: true, meta: false },
     { label: '代謝', energy: false, chem: false, meta: true },
     { label: 'グラデーション', energy: false, chem: false, meta: false, grad: true },
-    { label: 'スコア', energy: false, chem: false, meta: false, score: true },
   ];
-  // スコアの強さと r_max の段階（力の式 f は x = 自分、s = 相手。正 = 斥力）
-  const KS = { n: 40, v: (i) => i * 0.05, def: 10 };
-  const RM = { n: 35, v: (i) => (5 + i) / 10, def: 5 }, rqOf = (v) => Math.round(v * 10) - 5;   // r_max 0.5〜4、既定 1
   const NM3 = 5;   // 版 2・3 の ID でのモードの数（グラデーションより前のモード）
   const PN = 'ABCDEFGHIJ', NPMAX = PN.length;   // ピークの名前と数の上限
   // グラデーションの色: 0 青、0.5 白、1 赤
@@ -85,22 +81,6 @@
       { label: '追いかけ', seed: 1, K: 3, set: gradSet([[17, 0.12], [50, 0.12], [83, 0.12]], [[0.6, 1, -0.5], [-0.5, 0.6, 1], [1, -0.5, 0.6]]) },
       { label: 'ランダム', seed: 3, K: 4 },
     ],
-    [
-      // 相手のスコアだけで決まる。白い粒子が芯になって逃げ、青と赤が追う
-      { label: 'クラゲ', f: { f: 'cos(2pi s)', dec: '1/r' } },
-      // 大きい塊が小さい塊を食べる。r = 1 より遠いと引力と斥力が逆になる
-      { label: '魚', f: { f: 'cos(2pi s)+0.5cos(2pi x)', dec: '1-r' }, rm: 3 },
-      // 自分よりスコアが 1/8 ずれた相手との間で力が一番強い。追う向きが決まり、尾を引く
-      { label: '彗星', f: { f: 'cos(2pi(x-s-0.125))', dec: 'cos(2r)' }, rm: 1.5, k: 20 },
-      // 青と白の三日月が、赤い群れの間を進む
-      { label: '蛇', f: { f: 'sin(2pi(x-2s))', dec: 'sin(2r)' }, rm: 1.5 },
-      // 間隔を保った小さな塊が、まとまって動く
-      { label: '群れ', f: { f: '(x-0.5)-4(s-0.5)^2', dec: 'sin(4r)' }, rm: 2, k: 20 },
-      { label: '三角', f: { f: 'cos(4pi s)+0.5cos(2pi x)', dec: 'cos(2r)' }, rm: 1.5, k: 6 },
-      { label: '細胞', f: { f: 'cos(2pi x s)', dec: 'sin(pi r)' }, rm: 2, k: 5 },
-      // スコアが正反対の粒子が隣に並び、2 本の列になる
-      { label: '鎖', f: { f: 'cos(2pi(x-s))', dec: 'cos(2r)' }, rm: 1.5, k: 20 },
-    ],
   ];
   const LIGHT_MODES = [['uniform', '一様'], ['random', 'ランダム'], ['spots', '移動'], ['daynight', '昼と夜']];
   const LM = LIGHT_MODES.map((m) => m[0]);
@@ -117,7 +97,6 @@
   // ---------- state ----------
   let mode = 0, K = 5, G = 1, tpl = null, seed = 1, N = 3000, speed = 3, running = true, timerIdx = 0, nextChange = Infinity;
   const qi = { mu: Q.mu.def, T: Q.T.def, light: Q.light.def };
-  let sf = Object.assign({}, PRESETS[MODES.findIndex((m) => m.score)][0].f), kq = KS.def, rq = RM.def, rmin = 0.3;   // スコアの式、強さと r_max の段階、r_min
   let lightMode = 'spots', rules = null, S = null, pick = -1, clus = null, panelShown = true;
   const stats = { t: 0, light: 0, heat: 0, inRate: 0, outRate: 0, nb: 0, nc: 0, swim: 0 };
   const M = () => MODES[mode];
@@ -126,7 +105,7 @@
   // 色: 系が 2 つ以上なら系ごとの色相、系の中で明るさを変える。材料は灰色
   function setPalette() {
     const R = rules;
-    if (R.grad || R.score) { pal = Array.from({ length: R.K }, (_, q) => gradColor(q / (R.K - 1))); return; }
+    if (R.grad) { pal = Array.from({ length: R.K }, (_, q) => gradColor(q / (R.K - 1))); return; }
     if (R.G < 2) { pal = M().chem ? COLM : COLF; return; }
     const n = new Array(R.G).fill(0), j = R.grp.map((g) => (g < 0 ? 0 : n[g]++));
     pal = R.grp.map((g, a) => (g < 0 ? COLM[0] : `hsl(${HUE[g] + (j[a] - (n[g] - 1) / 2) * 6}, 90%, ${n[g] > 1 ? 80 - 42 * j[a] / (n[g] - 1) : 60}%)`));
@@ -262,7 +241,7 @@
     const st = running ? '<span class="state">進行中</span>' : '一時停止';
     const tm = TIMERS[timerIdx] ? `　次の法則まで <b>${Math.max(0, nextChange - S.time).toFixed(0)}</b> 秒` : '';
     let h = `${st}　時間 <b>${S.time.toFixed(0)}</b> 秒${tm}`;
-    if (!rules.grad && !rules.score) h += `<br>結合 <b>${stats.nb}</b>　かたまり <b>${stats.nc}</b>　移動中 <b>${stats.swim}</b>`;
+    if (!rules.grad) h += `<br>結合 <b>${stats.nb}</b>　かたまり <b>${stats.nc}</b>　移動中 <b>${stats.swim}</b>`;
     if (M().energy) h += `<br>光の吸収 <b>${stats.inRate.toFixed(0)}</b>/秒　放熱 <b>${stats.outRate.toFixed(0)}</b>/秒　エネルギー <b>${Life.stored(S).toFixed(0)}</b>`;
     if (M().meta) {
       const c = new Array(rules.K).fill(0); for (let i = 0; i < S.N; i++) c[S.t[i]]++;
@@ -273,7 +252,6 @@
   const chip = (q) => `<span class="chip" style="background:${col(q)}"></span>`;
   function showPick() {
     if (pick >= S.N) { pick = -1; $('pick').hidden = true; return; }
-    if (rules.score) { $('pick').hidden = false; $('pick').innerHTML = `${chip(S.t[pick])} スコア <b>${(S.t[pick] / 100).toFixed(2)}</b>`; return; }
     if (rules.grad) {   // 種類の値と、各ピークの要素の割合
       const q = S.t[pick], w = rules.w[q];
       $('pick').hidden = false;
@@ -312,7 +290,6 @@
   function matrixColor(v) { return v > 0 ? `rgba(95,211,141,${0.15 + 0.85 * v})` : v < 0 ? `rgba(255,90,90,${0.15 + 0.85 * -v})` : '#14162c'; }
   function buildRulesUI() {
     const R = rules, k = R.K, mat = R.mat;
-    if (R.score) { drawScore(); return; }
     if (R.grad) {   // 表はピークどうし。種類（101 段階）ごとの表は作らない
       grid($('matrix'), R.peaks.length, (a, b) => ({ bg: matrixColor(R.P[a][b]), title: String(R.P[a][b]) }), (a, b, d) => { R.P[a][b] = cyc(AVALS, R.P[a][b], d); },
         (q) => `<span class="pk" style="color:${col(R.peaks[q].m)}">${PN[q]}</span>`);
@@ -366,9 +343,7 @@
   // 法則を作り直す。keep = 粒子はそのまま（時間で法則が変わるとき）。グラデーションでは newK = ピークの数
   function applyRules(newSeed, newK, keep, set) {
     seed = newSeed;
-    if (M().score) {
-      rules = Life.makeScoreRules(sf, KS.v(kq), RM.v(rq), rmin); tpl = null;
-    } else if (M().grad) {
+    if (M().grad) {
       rules = Life.makeGradRules(seed, newK);
       if (set) set(rules);
       Life.gradTable(rules); tpl = null;
@@ -490,55 +465,6 @@
     pc.addEventListener('pointerleave', () => { if (!pdrag && phot >= 0) { phot = -1; drawPeaks(); } });
   }
 
-  // ---------- スコア: 式の入力、力の表（ヒートマップ）、減衰のグラフ ----------
-  let fmsgTimer = 0;
-  function formulaInputs() { for (const k of FK) $('f-' + k).value = sf[k]; $('f-rmin').value = rmin; for (const k of [...FK, 'rmin']) $('f-' + k).classList.remove('bad'); }
-  // 入力のたびに式と r_min を読む。読めたら粒子はそのままで法則を作り直す。読めないものは赤枠と理由
-  function formulaChanged() {
-    const nf = { f: $('f-f').value, dec: $('f-dec').value }, rs = $('f-rmin').value.trim(), nr = rs === '' ? NaN : +rs;
-    let err = '';
-    for (const k of FK) {
-      try { Life.compile(nf[k], k === 'dec' ? ['r'] : ['x', 's']); $('f-' + k).classList.remove('bad'); }
-      catch (e) { $('f-' + k).classList.add('bad'); if (!err) err = `${k === 'dec' ? '減衰' : '力'}：${e.message}`; }
-    }
-    const ok = Number.isFinite(nr) && nr >= 0;
-    $('f-rmin').classList.toggle('bad', !ok);
-    if (!ok && !err) err = `r_min：0 以上の数を入れてください。${rs === '' ? '今は空です' : `今は ${rs}`}`;
-    if (err) { scoreMsg(err, true); return; }
-    sf = nf; rmin = nr; applyRules(seed, 0, true);
-  }
-  function scoreMsg(text, bad) { const m = $('f-msg'); m.textContent = text; m.classList.toggle('err', !!bad); }
-  function drawScore() {
-    const R = rules;
-    if (!R || !R.score) return;
-    scoreMsg(R.fmax === 0 ? '力の式がどの組でも 0 なので、力はありません' : R.bad ? `計算できない値（0 で割るなど）が ${R.bad} 個あり、0 にしました` : '', R.bad > 0 || R.fmax === 0);
-    // 受ける力の表: 縦 = 受ける粒子のスコア（下が 0）、横 = 相手のスコア。緑 = 近づく、赤 = 離れる
-    const fm = $('fmap'), K = R.K, s = R.k > 0 ? 1 / R.k : 0;
-    if (fm.width !== K) { fm.width = K; fm.height = K; }
-    const c = fm.getContext('2d'), img = c.createImageData(K, K), d = img.data;
-    for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) {
-      const v = R.A[i][j] * s, o = ((K - 1 - i) * K + j) * 4, w = Math.min(1, Math.abs(v));
-      const col = v >= 0 ? [95, 211, 141] : [255, 90, 90];
-      d[o] = 20 + (col[0] - 20) * w; d[o + 1] = 22 + (col[1] - 22) * w; d[o + 2] = 44 + (col[2] - 44) * w; d[o + 3] = 255;
-    }
-    c.putImageData(img, 0, 0);
-    // 減衰: 横 = r（0〜r_max）、縦 = そろえた値（-1〜1）。灰色 = 共通の反発だけが働く範囲（r < r_min）
-    const fd = $('fdec'), dpr = devicePixelRatio || 1, W = fd.clientWidth, H = fd.clientHeight;
-    if (W < 20) return;
-    if (fd.width !== Math.round(W * dpr)) { fd.width = Math.round(W * dpr); fd.height = Math.round(H * dpr); }
-    const g = fd.getContext('2d'), G = R.gtab, NG = G.length - 1, rm = R.rmax, sig = Math.min(R.rmin, rm), X = (r) => 4 + (W - 8) * r / rm, Y = (v) => H / 2 - (H / 2 - 6) * v;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    g.fillStyle = '#1b1d36'; g.fillRect(X(0), 0, X(sig) - X(0), H);
-    g.strokeStyle = '#2c3052'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(0), Y(0) + 0.5); g.lineTo(X(rm), Y(0) + 0.5); g.stroke();
-    g.strokeStyle = '#ffd23f'; g.lineWidth = 1.5; g.beginPath();
-    const q0 = Math.ceil(sig / rm * NG - 0.5);   // 中心が r >= r_min の最初の区間
-    for (let q = q0; q < NG; q++) { const x = X((q + 0.5) / NG * rm), y = Y(G[q]); if (q === q0) g.moveTo(x, y); else g.lineTo(x, y); }
-    g.stroke();
-    g.fillStyle = '#8f95b8'; g.font = '10px sans-serif'; g.textBaseline = 'bottom';
-    g.textAlign = 'left'; g.fillText('0', X(0) + 1, H - 1); g.textAlign = 'center'; if (X(sig) - X(0) > 14 && X(rm) - X(sig) > 20) g.fillText(String(sig), X(sig), H - 1);
-    g.textAlign = 'right'; g.fillText(String(rm), X(rm), H - 1);
-  }
-
   // ---------- ID: モード、種類の数、系と型、法則の番号、摩擦、温度、光、法則の変化、表の変更点を 1 つの整数にまとめる ----------
   const LOC = 144, EDIT_R = 21 * LOC * 11;   // 1 つの変更点の大きさ: 値 21 × 場所 144（12 × 12）× 項目 11
   function diffRules(B, R) {
@@ -605,46 +531,7 @@
     o.rules = Life.makeGradRules(1, n); o.rules.peaks = peaks; o.rules.P = P; Life.gradTable(o.rules);
     return o;
   }
-  // 版 7（スコア）: 摩擦、温度、強さ、r_max、力の式、減衰、r_min（文字は空白〜~ の 95 字、長さ 200 まで）。末尾に印
-  // 版 6（A と a の式）、版 5（引力と斥力の式、r_max は 1）も読み、x と s の式に直す
-  const STAGS = { 5353: 5, 6363: 6, 7373: 7 }, FCH = 96, FLEN = 201, FK = ['f', 'dec'], FKV = { 5: ['att', 'rep', 'dec'], 6: ['A', 'a', 'dec'], 7: ['f', 'dec', 'rmin'] };
-  // A（大きい方）と a（小さい方）の式 → x（自分）と s（相手）の式。2 つの式が同じ形にならなければ sign で切り替える
-  function toXS(A, a) {
-    const sub = (t, u, v) => t.replace(/(?<![A-Za-z_])[Aa](?![A-Za-z_])/g, (c) => (c === 'A' ? u : v)), p = sub(A, 'x', 's'), q = sub(a, 's', 'x');
-    const fp = Life.compile(p, ['x', 's']), fq = Life.compile(q, ['x', 's']);
-    let same = true;
-    for (let x = 0; x <= 1; x += 0.05) for (let s = 0; s <= 1; s += 0.05) { const d = Math.abs(fp({ x, s }) - fq({ x, s })); if (d > 1e-9) same = false; }
-    if (same) return p;
-    return A === a ? sub(A, 'max(x,s)', 'min(x,s)') : `(1+sign(x-s))/2*(${p})+(1-sign(x-s))/2*(${q})`;
-  }
-  function encodeScore(st) {
-    let X = 0n;
-    const push = (v, r) => { X = X * BigInt(r) + BigInt(v); }, R = st.rules, f0 = { f: R.f.f, dec: R.f.dec, rmin: String(R.rmin) };
-    push(7, 10); push(st.qi.mu, Q.mu.n + 1); push(st.qi.T, Q.T.n + 1); push(Math.round(R.k / KS.v(1)), KS.n + 1); push(rqOf(R.rmax), RM.n + 1);
-    for (const k of FKV[7]) {
-      const t = f0[k].slice(0, FLEN - 1);
-      for (const ch of t) { const c = ch.charCodeAt(0); push(c >= 32 && c < 127 ? c - 31 : 1, FCH); }
-      push(t.length, FLEN);
-    }
-    push(7373, 10000);
-    return fmtID(X);
-  }
-  function decodeScore(X) {
-    const pop = (r) => { const v = Number(X % BigInt(r)); X /= BigInt(r); return v; };
-    const ver = STAGS[pop(10000)];
-    if (!ver) return null;
-    const f0 = {}, L = ver === 5 ? 81 : FLEN;
-    for (const k of FKV[ver].slice().reverse()) { const n = pop(L); let t = ''; for (let q = 0; q < n; q++) { const c = pop(FCH); if (c < 1) return null; t = String.fromCharCode(c + 31) + t; } f0[k] = t; }
-    if (ver === 5) f0.A = f0.a = `${f0.rep}-${/[+-]/.test(f0.att) ? `(${f0.att})` : f0.att}`;   // 斥力は先頭なのでかっこ不要
-    const rmin2 = ver === 7 ? +f0.rmin : 0.3, rq2 = ver === 5 ? RM.def : pop(RM.n + 1), kq2 = pop(KS.n + 1);
-    const o = { qi: { light: Q.light.def }, G: 1, tpl: null, seed: 1, K: 5, lightMode: 'spots', timerIdx: 0, mode: MODES.findIndex((m) => m.score), kq: kq2, rq: rq2, rmin: rmin2 };
-    o.qi.T = pop(Q.T.n + 1); o.qi.mu = pop(Q.mu.n + 1);
-    if (pop(10) !== ver || X !== 0n || !(rmin2 >= 0)) return null;
-    try { o.sf = { f: ver === 7 ? f0.f : toXS(f0.A, f0.a), dec: f0.dec }; o.rules = Life.makeScoreRules(o.sf, KS.v(kq2), RM.v(rq2), rmin2); } catch (e) { return null; }
-    return o;
-  }
   function encodeState(st) {
-    if (MODES[st.mode].score) return encodeScore(st);
     if (MODES[st.mode].grad) return encodeGrad(st);
     const edits = diffRules(Life.makeRules(st.seed, st.K, MODES[st.mode].chem, MODES[st.mode].meta, st.G, st.tpl), st.rules);
     let X = 0n;
@@ -664,7 +551,7 @@
     let X = BigInt(digits);
     const c = X % 100n; X /= 100n;
     if (X % 97n !== c) return null;
-    return decodeGrad(X) || decodeScore(X) || decodeAs(X, 3) || decodeAs(X, 2);
+    return decodeGrad(X) || decodeAs(X, 3) || decodeAs(X, 2);
   }
   // 版 2: 種類 3〜8、系なし。版 3: 種類 3〜12、系と型
   function decodeAs(X, ver) {
@@ -685,15 +572,15 @@
   function showID() { $('rid').value = encodeID(); $('rid').classList.remove('bad'); }
   function loadID(str) {
     const o = decodeID(str);
+    // 前の「スコア」の ID（末尾の印 5353、6363、7373）は、一般化 Particle Life で開く
+    if (!o) { const d = String(str).replace(/\D/g, ''); if (/(5353|6363|7373)\d\d$/.test(d)) { location.href = `../glife/?id=${d}`; return false; } }
     if (!o) { $('rid').classList.add('bad'); return false; }
     mode = o.mode; timerIdx = o.timerIdx; lightMode = o.lightMode; Object.assign(qi, o.qi);
     seed = o.seed; K = o.K; rules = o.rules; G = rules.G; tpl = G > 1 ? rules.tpl.slice() : null;
-    if (o.sf) { sf = o.sf; kq = o.kq; rq = o.rq; rmin = o.rmin; formulaInputs(); }
     setModeClass(); setPalette(); buildPresets(); syncParams(); kindSlider.sync(); sysSlider.sync(); buildSystems(); restart(); buildRulesUI(); showID(); markPreset();
     return true;
   }
   function presetState(pr, m) {
-    if (MODES[m].score) return { mode: m, K: 5, seed: 1, qi: Object.assign({ mu: Q.mu.def, T: Q.T.def, light: Q.light.def }, pr.q || {}), lightMode: 'spots', timerIdx: 0, rules: Life.makeScoreRules(pr.f, KS.v(pr.k ?? KS.def), pr.rm || 1, pr.rmin ?? 0.3), G: 1, tpl: null };
     if (MODES[m].grad) {
       const R = Life.makeGradRules(pr.seed, pr.K);
       if (pr.set) pr.set(R);
@@ -725,18 +612,17 @@
   let kindSlider, sysSlider;
   const sliders = [];
   function updatePlay() { $('play').textContent = running ? '一時停止' : '再開'; hud(); }
-  function setPanel(v) { panelShown = v; $('panel').hidden = !v; document.body.classList.toggle('nopanel', !v); $('show').hidden = v; layout(); drawPeaks(); drawScore(); }
+  function setPanel(v) { panelShown = v; $('panel').hidden = !v; document.body.classList.toggle('nopanel', !v); $('show').hidden = v; layout(); drawPeaks(); }
   function setModeClass() {
     document.body.classList.toggle('m-energy', M().energy); document.body.classList.toggle('m-chem', M().chem);
     document.body.classList.toggle('m-meta', M().meta); document.body.classList.toggle('m-react', M().chem || M().meta);
-    document.body.classList.toggle('m-grad', !!M().grad); document.body.classList.toggle('m-score', !!M().score);
+    document.body.classList.toggle('m-grad', !!M().grad);
     for (const b of $('modes').children) b.classList.toggle('on', +b.dataset.m === mode);
   }
   function loadPreset(pr) {
     const st = presetState(pr, mode);
     Object.assign(qi, st.qi); lightMode = st.lightMode;
     G = pr.G || 1; tpl = pr.tpl || null;
-    if (M().score) { sf = Object.assign({}, pr.f); kq = pr.k ?? KS.def; rq = rqOf(pr.rm || 1); rmin = pr.rmin ?? 0.3; formulaInputs(); }
     syncParams(); applyRules(pr.seed, pr.K, false, pr.set); running = true; updatePlay();
   }
   function buildPresets() {
@@ -747,7 +633,7 @@
       $('presets').appendChild(b);
     }
   }
-  function setMode(m) { mode = m; if (M().score) { timerIdx = 0; nextChange = Infinity; } setModeClass(); buildPresets(); loadPreset(PRESETS[mode][0]); }
+  function setMode(m) { mode = m; setModeClass(); buildPresets(); loadPreset(PRESETS[mode][0]); }
   function syncParams() {
     for (const s of sliders) s.sync();
     for (const b of $('light-modes').children) b.classList.toggle('on', b.dataset.mode === lightMode);
@@ -785,13 +671,10 @@
     for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => {
       for (const o of document.querySelectorAll('.tabs button')) o.classList.toggle('on', o === b);
       $('tab-set').hidden = b.dataset.tab !== 'set'; $('tab-words').hidden = b.dataset.tab !== 'words';
-      drawPeaks(); drawScore();
+      drawPeaks();
     });
-    addEventListener('resize', () => { layout(); drawPeaks(); drawScore(); });
+    addEventListener('resize', () => { layout(); drawPeaks(); });
     bindPeaks();
-    sliders.push(buildSlider({ label: '強さ', min: 0, max: KS.n, fmt: (i) => KS.v(i).toFixed(2) }, 'p-k', () => kq, (v) => { kq = v; if (rules && rules.score) applyRules(seed, 0, true); }));
-    sliders.push(buildSlider({ label: 'r_max', min: 0, max: RM.n, fmt: (i) => RM.v(i).toFixed(1) }, 'p-rm', () => rq, (v) => { rq = v; if (rules && rules.score) applyRules(seed, 0, true); }));
-    for (const k of [...FK, 'rmin']) $('f-' + k).addEventListener('input', () => { clearTimeout(fmsgTimer); fmsgTimer = setTimeout(formulaChanged, 250); });
     addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
       if (e.code === 'Space') { e.preventDefault(); running = !running; updatePlay(); }
