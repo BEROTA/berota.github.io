@@ -143,8 +143,8 @@ body:not(.disc) [data-need~="disc"] { display: none; }
 .fx span { flex: none; width: 2.6em; }
 .fx input { flex: 1; width: auto; min-width: 0; font-family: ui-monospace, Consolas, monospace; }
 #f-F { display: block; width: 100%; padding: 2px 4px; font: 12px/1.45 ui-monospace, Consolas, monospace; color: var(--text); background: #0b0c1a; border: 2px solid var(--hi); resize: vertical; overflow-wrap: anywhere; }
-#f-msg:empty { display: none; }
-#f-msg.err { color: #ff8a8a; }
+#f-msg:empty, #s-msg:empty { display: none; }
+#f-msg.err, #s-msg.err { color: #ff8a8a; }
 .fplots { display: flex; gap: 8px; margin: 6px 0; }
 .fplots figure { flex: 1; min-width: 0; margin: 0; }
 .fplots figcaption { margin-bottom: 2px; font-size: 11px; color: var(--muted); }

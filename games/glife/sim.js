@@ -1,6 +1,6 @@
 // 一般化 Particle Life の計算。2 次元の周期境界の箱で、粒子 i が粒子 j から受ける力は 1 本の式 F(x, s, r) で決まる
 //  x = i のスコア、s = j のスコア（0〜1、変わらない）、r = 距離。正 = 斥力、負 = 引力
-//  離散: スコアは n 通り（0, 1/(n-1), …, 1）。連続: 101 段階
+//  スコアの値 xs と、その粒子の多さ w は呼ぶ側が決める（離散は n 通り、連続は 101 段階）
 (function (root) {
   'use strict';
   const STX = [0, 1, -1, 0, 1], STY = [0, 0, 1, 1, 1];   // 半分の近傍: 自分、右、左下、下、右下
@@ -91,7 +91,7 @@
         const fn = FUN[name];
         return args.length === 1 ? one(fn, args[0]) : args.reduce((a, b) => two(fn, a, b));
       }
-      fail(`「${name}」は使えません。使える名前: ${vars.join('、')}、pi、e、${Object.keys(FUN).join(' ')}` + (vars.length > 1 ? `。かけ算は ${vars[0]}*${vars[1]} か ${vars[0]} ${vars[1]} と書く` : ''));
+      fail(`「${name}」は使えません。使える名前: ${[...vars, 'pi', 'e'].join('、')}、${Object.keys(FUN).join(' ')}` + (vars.length > 1 ? `。かけ算は ${vars[0]}*${vars[1]} か ${vars[0]} ${vars[1]} と書く` : ''));
     }
     const f = expr();
     if (i < tk.length) bad();
@@ -104,17 +104,26 @@
   }
 
   // ---------- 相互作用の表 → 式（cos の級数）----------
-  // A[a][b] = 種類 a が種類 b から受ける力。u = cos(pi x) とおくと、種類のスコア a/(n-1) は Chebyshev-Lobatto 点になる
-  // Σ c[k][l] cos(k pi x) cos(l pi s) が、x = a/(n-1)、s = b/(n-1) で A[a][b] になる係数 c（離散コサイン変換 DCT-I）
+  // A[a][b] = 種類 a が種類 b から受ける力、xs[a] = 種類 a のスコア
+  // Σ c[k][l] cos(k pi x) cos(l pi s) が、x = xs[a]、s = xs[b] で A[a][b] になる係数 c = D A D^T。D は V[a][k] = cos(k pi xs[a]) の逆行列
   const levels = (n) => Array.from({ length: n }, (_, a) => a / (n - 1));
-  function cosCoef(A) {
-    const n = A.length, half = (a) => (a === 0 || a === n - 1 ? 0.5 : 1);
-    const D = Array.from({ length: n }, (_, k) => Array.from({ length: n }, (_, a) => 2 * half(k) * half(a) / (n - 1) * Math.cos(Math.PI * k * a / (n - 1))));
+  function inverse(V) {   // Gauss-Jordan
+    const n = V.length, M = V.map((r, a) => [...r, ...r.map((_, b) => +(a === b))]);
+    for (let q = 0; q < n; q++) {
+      let p = q; for (let a = q + 1; a < n; a++) if (Math.abs(M[a][q]) > Math.abs(M[p][q])) p = a;
+      [M[q], M[p]] = [M[p], M[q]];
+      const d = M[q][q]; M[q] = M[q].map((v) => v / d);
+      for (let a = 0; a < n; a++) { const u = M[a][q]; if (a !== q) M[a] = M[a].map((v, b) => v - u * M[q][b]); }
+    }
+    return M.map((r) => r.slice(n));
+  }
+  function cosCoef(A, xs) {
+    const n = A.length, D = inverse(xs.map((x) => Array.from({ length: n }, (_, k) => Math.cos(Math.PI * k * x))));
     return D.map((dk) => D.map((dl) => { let v = 0; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) v += dk[a] * A[a][b] * dl[b]; return v; }));
   }
   // 式の文字。scale 倍する。全部 0 なら空
-  function cosText(A, scale = 1) {
-    const c = cosCoef(A), wave = (k, v) => (k === 0 ? '' : `cos(${k === 1 ? '' : k}pi ${v})`);
+  function cosText(A, xs, scale = 1) {
+    const c = cosCoef(A, xs), wave = (k, v) => (k === 0 ? '' : `cos(${k === 1 ? '' : k}pi ${v})`);
     let t = '';
     c.forEach((row, k) => row.forEach((v, l) => {
       const q = +(v * scale).toFixed(4); if (!q) return;
@@ -124,14 +133,14 @@
     return t;
   }
 
-  // ---------- 力の表: K 段階のスコアの組 × 距離 ----------
+  // ---------- 力の表: スコア xs（K 個）の組 × 距離。w = スコアごとの粒子の多さ ----------
   // T[(i * K + j) * NP + q] = スコア i の粒子がスコア j の粒子へ近づく強さ（F の符号を反対にしたもの、±FCAP まで）
   // 距離は r_min〜r_max を NR 等分した点で、間は直線でつなぐ。計算できない値は 0 にして、その割合を bad に入れる
   const NR = 128, NP = NR + 2, FCAP = 10, KC = 101;
-  function makeForce(text, K, k, rmin, rmax) {
-    const f = compile(text, ['x', 's', 'r']), r0 = Math.min(rmin, 0.9 * rmax), h = (rmax - r0) / NR;
-    const rs = Array.from({ length: NP }, (_, q) => r0 + h * Math.min(q, NR) || h / 4), lv = levels(K);   // r = 0 の点は h/4 で代用
-    const d = evaluate(f, lv, lv, rs), T = new Float32Array(d.length);
+  function makeForce(text, xs, w, k, rmin, rmax) {
+    const K = xs.length, f = compile(text, ['x', 's', 'r']), r0 = Math.min(rmin, 0.9 * rmax), h = (rmax - r0) / NR;
+    const rs = Array.from({ length: NP }, (_, q) => r0 + h * Math.min(q, NR) || h / 4);   // r = 0 の点は h/4 で代用
+    const d = evaluate(f, xs, xs, rs), T = new Float32Array(d.length);
     let bad = 0, max = 0;
     for (let c = 0; c < d.length; c++) {
       const v = d[c];
@@ -139,7 +148,10 @@
       if (v > max) max = v; else if (-v > max) max = -v;
       T[c] = v > FCAP ? -FCAP : v < -FCAP ? FCAP : -v;
     }
-    return { f, K, k, rmin, rmax, r0, T, bad: bad / d.length, max };
+    const sum = w.reduce((a, b) => a + b, 0);
+    let c = 0;
+    const cum = w.map((v) => (c += v) / sum);   // スコアを乱数で選ぶための累積
+    return { f, xs, cum, K, k, rmin, rmax, r0, T, bad: bad / d.length, max };
   }
 
   // ---------- 粒子 ----------
@@ -149,7 +161,7 @@
     const { N, W, H, rule } = o, rnd = mulberry32(o.seed || 1), A = () => new Float32Array(N);
     const S = { N, W, H, rule, rnd, p: Object.assign({}, P0, o.p || {}), time: 0, x: A(), y: A(), vx: A(), vy: A(), fx: A(), fy: A(), t: new Uint8Array(N), push: null,
       cellOf: new Int32Array(N), order: new Int32Array(N), cell: new Int32Array(1), fill: new Int32Array(1) };
-    for (let i = 0; i < N; i++) { S.t[i] = Math.floor(rnd() * rule.K); S.x[i] = rnd() * W; S.y[i] = rnd() * H; }
+    for (let i = 0; i < N; i++) { const u = rnd(), q = rule.cum.findIndex((v) => u < v); S.t[i] = q < 0 ? rule.K - 1 : q; S.x[i] = rnd() * W; S.y[i] = rnd() * H; }
     return S;
   }
   function buildGrid(S, GW, GH) {
