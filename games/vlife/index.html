@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vector Particle Life | BEROTA</title>
-<meta name="description" content="粒子ごとにベクトルのスコアを持ち、力は内積で決まる Particle Life。スコアは出会った粒子から上の成分へ順に伝わります。">
+<meta name="description" content="粒子ごとに変わらない種類 x と、まわりに染まる記憶 y を持つ Particle Life。力は自分と相手の x、y の式で決まります。">
 <link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,19 +32,20 @@
     <h2>プリセット</h2>
     <div id="presets" class="presets"></div>
 
-    <h2>スコア a = (a<sub>1</sub>, …, a<sub>n</sub>)</h2>
-    <div id="p-n"></div>
+    <h2>種類 x と記憶 y</h2>
     <div class="presets" id="comps"></div>
     <figure class="dist"><figcaption id="cap-dist"></figcaption><canvas id="fdist"></canvas></figure>
 
-    <h2>伝搬 f(x, s, r)</h2>
-    <p class="note">x 自分の 1 つ上の成分　s 相手の 1 つ上の成分　r 距離</p>
-    <label class="inline fx"><span>f</span><input type="text" id="f-f" maxlength="400" spellcheck="false" autocomplete="off"></label>
-    <p id="f-msg" class="note msg"></p>
-    <div id="p-rate"></div>
+    <h2>記憶の目標 u(x, s, t, r)</h2>
+    <p class="note">x 自分の種類　s 相手の種類<br>t 相手の記憶　r 距離</p>
+    <label class="inline fx"><span>u</span><input type="text" id="f-u" maxlength="400" spellcheck="false" autocomplete="off"></label>
+    <p id="u-msg" class="note msg"></p>
+    <div id="p-tau"></div>
 
-    <h2>力 (a · b / n) × g(r)</h2>
-    <p class="note">a 自分のスコア　b 相手のスコア<br><span class="r">正 斥力</span>　<span class="g">負 引力</span></p>
+    <h2>力 h(x, y, s, t) × g(r)</h2>
+    <p class="note">x y 自分の種類と記憶　s t 相手の種類と記憶<br><span class="r">正 斥力</span>　<span class="g">負 引力</span></p>
+    <label class="inline fx"><span>h</span><input type="text" id="f-h" maxlength="400" spellcheck="false" autocomplete="off"></label>
+    <p id="h-msg" class="note msg"></p>
     <label class="inline fx"><span>g(r)</span><input type="text" id="f-g" maxlength="400" spellcheck="false" autocomplete="off"></label>
     <label class="inline fx"><span>r_min</span><input type="text" id="f-rmin" inputmode="decimal" maxlength="12" spellcheck="false" autocomplete="off"></label>
     <p id="g-msg" class="note msg"></p>
@@ -60,33 +61,35 @@
     <div id="p-speed"></div>
 
     <p class="keys"><kbd>Space</kbd> 一時停止　<kbd>R</kbd> 最初から　<kbd>H</kbd> 設定<br>
-    ホイール 拡大・縮小　右ドラッグ 移動<br>左ドラッグ かき混ぜ　クリック スコアを調べる</p>
+    ホイール 拡大・縮小　右ドラッグ 移動<br>左ドラッグ かき混ぜ　クリック x と y を調べる</p>
   </div>
 
   <div id="tab-words" hidden>
     <dl class="words">
-      <dt>Vector Particle Life</dt><dd>粒子ごとに n 個の成分のスコアを持ち、力がスコアの内積で決まる Particle Life。</dd>
-      <dt>スコア</dt><dd>a = (a<sub>1</sub>, …, a<sub>n</sub>)。各成分は −1〜1 で、初めは一様乱数。a<sub>1</sub> は変わらない。</dd>
-      <dt>伝搬</dt><dd>粒子は 1 秒に「伝搬の速さ」の回数、r_max より近い粒子を 1 つ選ぶ。相手のスコアを b として、自分のスコアを (a<sub>1</sub>, f(a<sub>1</sub>, b<sub>1</sub>, r), …, f(a<sub>n−1</sub>, b<sub>n−1</sub>, r)) に置き換える。</dd>
-      <dt>f(x, s, r)</dt><dd>伝搬の式。x は自分の 1 つ上の成分、s は相手の 1 つ上の成分、r は距離。−1〜1 の外の値は −1 と 1 になる。</dd>
-      <dt>力</dt><dd>粒子が相手から受ける力は (a · b / n) × g(r)。正は斥力で離れ、負は引力で近づく。2 つの粒子は同じ大きさの力を受ける。r_min より遠く、r_max より近い所で働く。</dd>
+      <dt>Vector Particle Life</dt><dd>粒子ごとに種類 x と記憶 y を持ち、力が自分と相手の x、y の式で決まる Particle Life。</dd>
+      <dt>種類 x</dt><dd>−1〜1。初めは一様乱数で、変わらない。</dd>
+      <dt>記憶 y</dt><dd>−1〜1。初めは一様乱数。r_max より近い粒子について u を計算し、その平均へ、記憶の時間 τ で近づく。</dd>
+      <dt>u(x, s, t, r)</dt><dd>記憶の目標の式。x は自分の種類、s と t は相手の種類と記憶、r は距離。−1〜1 の外の値は −1 と 1 になる。u = s なら、y は近くの粒子の種類の平均へ近づく。</dd>
+      <dt>記憶の時間 τ</dt><dd>y と目標の差が 1/e になる時間。∞ なら y は変わらない。</dd>
+      <dt>力</dt><dd>粒子が相手から受ける力は h(x, y, s, t) × g(r)。正は斥力で離れ、負は引力で近づく。r_min より遠く、r_max より近い所で働く。</dd>
+      <dt>h(x, y, s, t)</dt><dd>x と y は自分の種類と記憶、s と t は相手の種類と記憶。−1〜1 の外の値は −1 と 1 になる。h(x, y, s, t) と h(s, t, x, y) が違うと、2 つの粒子が受ける力も違う。</dd>
       <dt>g(r)</dt><dd>力の、距離による形。−10〜10 の外の値は −10 と 10 になる。</dd>
-      <dt>色</dt><dd>選んだ成分の値。−1 は青、0 は白、1 は赤。</dd>
-      <dt>図</dt><dd>色に使う成分の、値ごとの粒子の数。0.1 きざみで数える。</dd>
+      <dt>色</dt><dd>x か y の値。−1 は青、0 は白、1 は赤。</dd>
+      <dt>図</dt><dd>色に使う量の、値ごとの粒子の数。0.1 きざみで数える。</dd>
       <dt>r_min</dt><dd>0 以上の数。これより近い粒子どうしは、式と関係なく反発する。</dd>
-      <dt>r_max</dt><dd>力と伝搬が届く距離。0.5〜4。粒子どうしの間隔は平均 0.8 くらい。</dd>
+      <dt>r_max</dt><dd>力と記憶が届く距離。0.5〜4。粒子どうしの間隔は平均 0.8 くらい。</dd>
       <dt>強さ</dt><dd>力にかける数。</dd>
       <dt>摩擦</dt><dd>粒子の速度が落ちる速さ。</dd>
       <dt>温度</dt><dd>粒子がランダムに揺れる強さ。</dd>
-      <dt>式に使えるもの</dt><dd>数、x、s、r（g は r だけ）、+ − * / ^（べき）、かっこ、pi、e、sin cos tan exp log sqrt abs tanh min max pow sign（正なら 1、負なら −1、0 なら 0）。かけ算の * は省略できる（2x、2pi r）。</dd>
+      <dt>式に使えるもの</dt><dd>数、変数（u は x s t r、h は x y s t、g は r）、+ − * / ^（べき）、かっこ、pi、e、sin cos tan exp log sqrt abs tanh min max pow sign（正なら 1、負なら −1、0 なら 0）。かけ算の * は省略できる（2x、2pi r、x t）。</dd>
     </dl>
   </div>
 </aside>
 <button id="show" class="show-panel" hidden>設定</button>
 
-<script src="../glife/sim.js?v=2"></script>
-<script src="vsim.js?v=1"></script>
-<script src="main.js?v=1"></script>
+<script src="../glife/sim.js?v=4"></script>
+<script src="vsim.js?v=5"></script>
+<script src="main.js?v=5"></script>
 <script src="../hud.js"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8fed755b76af443fa6fc9135d7a603e2"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

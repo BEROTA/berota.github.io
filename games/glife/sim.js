@@ -33,8 +33,12 @@
   // ---------- 式を読む（eval は使わない。ID から読んだ式でも安全）----------
   // 使えるもの: 数、vars の名前、+ - * / ^、かっこ、pi、e、FUN の関数。かけ算の * は省略可（2x、2pi r）
   // 返り値: 変数の値の表 v（v.n = 格子の大きさ、v.x などが値）を受け取り、式の値を返す関数
+  // mode = 'scalar': 1 組ずつ計算する関数。v は数の列で、v[q] = vars[q] の値
+  // mode = 'js': 'scalar' と同じ関数を JavaScript の関数として作る（速い）。中身は読んだ字句だけ（数、v[番号]、Math.関数名（FUN の名前だけ）、+ - * /。sign は分岐の少ない S）。作れない環境では 'scalar'
   const FUN = { sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, log: Math.log, sqrt: Math.sqrt, abs: Math.abs, tanh: Math.tanh, min: Math.min, max: Math.max, pow: Math.pow, sign: Math.sign };
-  function compile(src, vars) {
+  const NEG = (z) => -z, SYM = new Map([[ADD, '+'], [SUB, '-'], [MUL, '*'], [DIV, '/']]), FNAME = (fn) => Object.keys(FUN).find((k) => FUN[k] === fn);
+  function compile(src, vars, mode) {
+    const scalar = !!mode, js = mode === 'js';
     const str = String(src), tk = [];
     const fail = (m) => { throw new Error(m); };
     for (let p = 0; p < str.length;) {
@@ -42,7 +46,12 @@
       if (/\s/.test(c)) { p++; continue; }
       const nm = /^(\d+\.?\d*|\.\d+)/.exec(str.slice(p, p + 40)), id = /^[A-Za-z_]+/.exec(str.slice(p, p + 40));
       if (nm) { tk.push({ k: 'n', v: +nm[0], p }); p += nm[0].length; }
-      else if (id) { tk.push({ k: 'i', v: id[0], p }); p += id[0].length; }
+      else if (id) {
+        // 数字で終わる名前（a1、b2）は、vars にその形の名前があるときだけ 1 つの名前。ほかは文字の後ろの数字はかけ算（x2 = x × 2）
+        let w = id[0]; const dg = /^\d+/.exec(str.slice(p + w.length, p + w.length + 9));
+        if (dg && vars.some((v) => v.startsWith(w) && /^\d+$/.test(v.slice(w.length)))) w += dg[0];
+        tk.push({ k: 'i', v: w, p }); p += w.length;
+      }
       else if ('+-*/^(),'.includes(c)) { tk.push({ k: c, p }); p++; }
       else fail(`${p + 1} 文字目の「${c}」は使えません`);
     }
@@ -50,7 +59,11 @@
     let i = 0;
     const kind = () => (tk[i] ? tk[i].k : '');
     const bad = () => fail(tk[i] ? `${tk[i].p + 1} 文字目の「${tk[i].k === 'i' || tk[i].k === 'n' ? tk[i].v : tk[i].k}」は使えません` : '式が途中で終わっています');
-    const two = (op, a, b) => (v) => bin(op, a(v), b(v), v.n), one = (fn, a) => (v) => { const q = a(v); return { m: q.m, d: q.d.map((z) => fn(z)) }; };
+    const two = js ? (op, a, b) => (SYM.has(op) ? `(${a}${SYM.get(op)}${b})` : `Math.${FNAME(op)}(${a},${b})`)
+      : scalar ? (op, a, b) => (op === ADD ? (v) => a(v) + b(v) : op === SUB ? (v) => a(v) - b(v) : op === MUL ? (v) => a(v) * b(v) : op === DIV ? (v) => a(v) / b(v) : (v) => op(a(v), b(v)))
+      : (op, a, b) => (v) => bin(op, a(v), b(v), v.n);
+    const one = js ? (fn, a) => (fn === NEG ? `(-${a})` : fn === Math.sign ? `S(${a})` : `Math.${FNAME(fn)}(${a})`) : scalar ? (fn, a) => (v) => fn(a(v)) : (fn, a) => (v) => { const q = a(v); return { m: q.m, d: q.d.map((z) => fn(z)) }; };
+    const cst = (z) => { if (js) return `(${z})`; const x = scalar ? z : num(z); return () => x; };
     function expr() {
       let f = term();
       while (kind() === '+' || kind() === '-') { const op = tk[i++].k === '+' ? ADD : SUB; f = two(op, f, term()); }
@@ -66,7 +79,7 @@
       }
     }
     function unary() {
-      if (kind() === '-') { i++; return one((z) => -z, unary()); }
+      if (kind() === '-') { i++; return one(NEG, unary()); }
       if (kind() === '+') { i++; return unary(); }
       const b = atom();
       if (kind() === '^') { i++; return two(Math.pow, b, unary()); }
@@ -77,12 +90,12 @@
       const t = tk[i];
       if (!t) fail('式が途中で終わっています');
       if (t.k === '(') { i++; const f = expr(); close(); return f; }
-      if (t.k === 'n') { i++; const x = num(t.v); return () => x; }
+      if (t.k === 'n') { i++; return cst(t.v); }
       if (t.k !== 'i') bad();
-      const name = t.v; i++;
-      if (vars.includes(name)) return (v) => v[name];
-      if (name === 'pi') { const x = num(Math.PI); return () => x; }
-      if (name === 'e') { const x = num(Math.E); return () => x; }
+      const name = t.v, q = vars.indexOf(name); i++;
+      if (q >= 0) return js ? `v[${q}]` : scalar ? (v) => v[q] : (v) => v[name];
+      if (name === 'pi') return cst(Math.PI);
+      if (name === 'e') return cst(Math.E);
       if (FUN[name]) {
         if (kind() !== '(') fail(`${name} のあとに ( を書いてください`);
         i++; const args = [expr()];
@@ -95,6 +108,7 @@
     }
     const f = expr();
     if (i < tk.length) bad();
+    if (js) { try { return new Function(`'use strict'; const S = (x) => (x !== x ? x : (x > 0) - (x < 0)); return function (v) { return ${f}; };`)(); } catch (e) { return compile(src, vars, 'scalar'); } }
     return f;
   }
   // 読んだ式 f を xs × ss × rs の全部の組で計算し、(x, s, r) の順の 1 列の表で返す

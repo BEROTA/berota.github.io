@@ -3,87 +3,78 @@
   'use strict';
   const $ = (id) => document.getElementById(id), GL = GLife, VL = VLife;
   const DENSITY = 1.5;   // 面積 1 あたりの粒子数
-  const NMAX = 8;
   const TRI = 'max(0,1-abs(r-1.15)/0.85)';   // r = 0.3〜2 の三角形
   // スライダーは段階の番号で持つ
   const Q = {
-    k: { n: 200, v: (i) => i / 100 },                     // 強さ 0〜2
-    rq: { n: 35, v: (i) => (5 + i) / 10 },                // r_max 0.5〜4
-    rate: { n: 100, v: (i) => i / 10 },                   // 伝搬の速さ 0〜10 回/秒
-    mu: { n: 100, v: (i) => 1.5 * Math.pow(2, i / 25) },  // 摩擦 1.5〜24、6 が 50
+    k: { n: 200, v: (i) => i / 100 },                                          // 強さ 0〜2
+    rq: { n: 35, v: (i) => (5 + i) / 10 },                                     // r_max 0.5〜4
+    tau: { n: 70, v: (i) => (i >= 70 ? Infinity : 0.1 * Math.pow(10, i / 20)) },   // 記憶の時間 0.1〜282 秒、70 は ∞
+    mu: { n: 100, v: (i) => 1.5 * Math.pow(2, i / 25) },                       // 摩擦 1.5〜24、6 が 50
     T: { n: 50, v: (i) => i * 0.001 },
   };
-  const rqOf = (v) => Math.round(v * 10) - 5;
+  const rqOf = (v) => Math.round(v * 10) - 5, tauOf = (v) => (v === Infinity ? Q.tau.n : Math.round(20 * Math.log10(v / 0.1)));
   const PRESETS = [
-    // 相手と逆の値を受け取る。逆向きのベクトルどうしが引き合い、粒子が網の目に並ぶ
-    { label: '網', n: 2, f: '-s', g: TRI, k: 200, rate: 30 },
-    // 伝搬なし。似たベクトルどうしが引き合い、ひもになる
-    { label: 'ひも', n: 4, f: 's', g: `-${TRI}`, k: 100, rate: 0 },
-    // 相手の符号を反転して受け取る。赤と青の塊ができ、動き続ける
-    { label: '塊', n: 4, f: '-sign(s)', g: `-${TRI}`, k: 100, rate: 30 },
-    // 相手の値をそのまま受け取る。小さな粒にまとまる
-    { label: '粒', n: 4, f: 's', g: `-${TRI}`, k: 100, rate: 10 },
+    // 相手の記憶 t の符号で、引き合うか離れるかが決まる。y が近くの種類に染まり、赤と青が交互に並ぶ鎖の網になる
+    { label: '鎖', h: 'sign(x) sign(t)', u: 's', g: TRI, k: 150, tau: 10 },
+    // 同じ式で記憶が変わらない。同じ種類の塊が、まわりに弧を付けて動き続ける
+    { label: '細胞', h: 'sign(x) sign(t)', u: 's', g: TRI, k: 150, tau: Infinity },
+    // 同じ式で記憶がゆっくり変わる。初めは細胞ができ、y が染まるにつれて鎖に変わる
+    { label: '細胞→鎖', h: 'sign(x) sign(t)', u: 's', g: TRI, k: 150, tau: 100 },
+    // 記憶は変わらない。(x, y) が似た粒子どうしが引き合い、ひもになる
+    { label: 'ひも', h: '(x s + y t)/2', u: 's', g: `-${TRI}`, k: 100, tau: Infinity },
+    // ひもの式で、y が近くの種類に染まる。小さな粒にまとまる
+    { label: '粒', h: '(x s + y t)/2', u: 's', g: `-${TRI}`, k: 100, tau: 1 },
+    // h(x, y, s, t) = −h(s, t, x, y)。片方が引き、片方が離れる。赤と青の混ざった塊が育つ
+    { label: '塊', h: 'x t - y s', u: 's', g: TRI, k: 150, tau: 3 },
   ];
 
   // ---------- state ----------
   const newSeed = () => 1 + ((Math.random() * 1e9) | 0);
-  const base = () => ({ n: 4, f: 's', g: TRI, rmin: 0.3, k: 100, rq: rqOf(2), rate: 10, mu: 50, T: 6 });
-  let st = base(), comp = 3;   // comp = 色に使う成分（0 から）
+  const base = () => ({ u: 's', h: 'sign(x) sign(t)', g: TRI, rmin: 0.3, k: 150, rq: rqOf(2), tau: tauOf(Infinity), mu: 50, T: 6 });
+  let st = base(), show = 0;   // show = 色に使う量（0 = x、1 = y）
   let N = 3000, speed = 3, running = true, seed = newSeed(), S = null, rule = null, pick = -1, panelShown = true;
-  const fin = (v) => (Number.isFinite(v) ? v : 0);
 
   // ---------- 法則の更新 ----------
-  const ruleOf = (o = st) => VL.makeRule({ n: o.n, k: Q.k.v(o.k), rmin: o.rmin, rmax: Q.rq.v(o.rq), rate: Q.rate.v(o.rate), f: o.f, g: o.g });
+  const ruleOf = (o = st) => VL.makeRule({ k: Q.k.v(o.k), rmin: o.rmin, rmax: Q.rq.v(o.rq), tau: Q.tau.v(o.tau), u: o.u, h: o.h, g: o.g });
   // again: 粒子を初期位置に戻す。from: 入力の途中の欄（その欄は書き直さない）
   function apply(again, from) {
     rule = ruleOf();
-    if (again || !S || S.n !== st.n) start(); else S.rule = rule;
+    if (again || !S) start(); else S.rule = rule;
     Object.assign(S.p, simP());
     refresh(from);
   }
   function refresh(from) {
-    if (from !== 'f') $('f-f').value = st.f;
-    if (from !== 'g') $('f-g').value = st.g;
-    if (from !== 'rmin') $('f-rmin').value = st.rmin;
-    for (const k of ['f', 'g', 'rmin']) $('f-' + k).classList.remove('bad');
+    for (const k of INPUTS) { if (from !== k) $('f-' + k).value = st[k]; $('f-' + k).classList.remove('bad'); }
     const pct = (v) => Math.max(0.1, v * 100).toFixed(1);
     message(rule.maxG === 0 ? 'g(r) がどこでも 0 なので、力はありません' : rule.badG > 0 ? `g(r) に計算できない値（0 で割るなど）が ${pct(rule.badG)}% あり、0 にしました` : '', rule.maxG === 0 || rule.badG > 0, 'g-msg');
-    message(rule.badF > 0 ? `f に計算できない値が ${pct(rule.badF)}% あり、0 にしました` : '', rule.badF > 0, 'f-msg');
+    message(rule.badU > 0 ? `u に計算できない値が ${pct(rule.badU)}% あり、0 にしました` : '', rule.badU > 0, 'u-msg');
+    message(rule.maxH === 0 ? 'h がどこでも 0 なので、力はありません' : rule.badH > 0 ? `h に計算できない値が ${pct(rule.badH)}% あり、0 にしました` : '', rule.maxH === 0 || rule.badH > 0, 'h-msg');
     for (const s of sliders) s.sync();
-    buildComps(); markPreset();
+    markShow(); markPreset();
   }
   // 入力のたびに式と r_min を読む。読めないものは赤枠と理由
+  const INPUTS = ['u', 'h', 'g', 'rmin'], MSG = { u: 'u-msg', h: 'h-msg', g: 'g-msg', rmin: 'g-msg' };
   let timer = 0;
   function typed(what) {
-    const f = $('f-f').value, g = $('f-g').value, rs = $('f-rmin').value.trim(), rmin = rs === '' ? NaN : +rs;
+    const u = $('f-u').value, h = $('f-h').value, g = $('f-g').value, rs = $('f-rmin').value.trim(), rmin = rs === '' ? NaN : +rs;
     let err = '', where = '';
     const check = (k, name, fn) => { if (err) return; try { fn(); } catch (e) { err = `${name}：${e.message}`; where = k; } };
-    check('f', '伝搬の式', () => GL.compile(f, ['x', 's', 'r']));
+    check('u', 'u の式', () => GL.compile(u, VL.U_VARS));
+    check('h', 'h の式', () => GL.compile(h, VL.H_VARS));
     check('rmin', 'r_min', () => { if (!(Number.isFinite(rmin) && rmin >= 0)) throw new Error(`0 以上の数を入れてください。${rs === '' ? '今は空です' : `今は ${rs}`}`); });
     check('g', 'g(r)', () => GL.compile(g, ['r']));
-    for (const k of ['f', 'g', 'rmin']) $('f-' + k).classList.toggle('bad', k === where);
-    if (err) { message(err, true, where === 'f' ? 'f-msg' : 'g-msg'); return; }
-    st.f = f; st.g = g; st.rmin = rmin;
+    for (const k of INPUTS) $('f-' + k).classList.toggle('bad', k === where);
+    if (err) { message(err, true, MSG[where]); return; }
+    st.u = u; st.h = h; st.g = g; st.rmin = rmin;
     apply(false, what);
   }
   function message(text, bad, id) { const m = $(id); m.textContent = text; m.classList.toggle('err', !!bad); }
 
-  // ---------- 色に使う成分 ----------
-  function buildComps() {
-    const el = $('comps');
-    if (el.children.length !== st.n) {
-      el.innerHTML = '';
-      for (let m = 0; m < st.n; m++) {
-        const b = document.createElement('button'); b.innerHTML = `a<sub>${m + 1}</sub>`;
-        b.addEventListener('click', () => { comp = m; buildComps(); drawDist(); });
-        el.appendChild(b);
-      }
-    }
-    comp = Math.min(comp, st.n - 1);
-    [...el.children].forEach((b, m) => b.classList.toggle('on', m === comp));
-  }
+  // ---------- 色に使う量 ----------
+  const shown = () => (show ? S.qy : S.qx);
+  function markShow() { [...$('comps').children].forEach((b, m) => b.classList.toggle('on', m === show)); }
 
-  // ---------- 図: 色に使う成分の、粒子の数（0.1 きざみ、点は各区間の中心）----------
+  // ---------- 図: 色に使う量の、粒子の数（0.1 きざみ、点は各区間の中心）----------
   function fit(el) {
     const dpr = devicePixelRatio || 1, W = el.clientWidth, H = el.clientHeight;
     if (W < 20) return null;
@@ -94,10 +85,10 @@
   function drawDist() {
     const a = fit($('fdist'));
     if (!a || !S) return;
-    const { g, W, H } = a, n = new Array(20).fill(0), A = S.a, m = S.n;
-    for (let i = 0; i < S.N; i++) n[Math.min(19, Math.floor((A[i * m + comp] + 1) * 10))]++;
+    const { g, W, H } = a, n = new Array(20).fill(0), A = shown();
+    for (let i = 0; i < S.N; i++) n[Math.max(0, Math.min(19, Math.floor((A[i] + 1) * 10)))]++;
     const max = Math.max(1, ...n), X = (v) => 6 + (W - 12) * (v + 1) / 2, Y = (v) => H - 14 - (H - 20) * v / max;
-    $('cap-dist').textContent = `a${'₁₂₃₄₅₆₇₈'[comp]} の粒子の数　最大 ${max}`;
+    $('cap-dist').textContent = `${show ? 'y' : 'x'} の粒子の数　最大 ${max}`;
     g.lineWidth = 1; g.strokeStyle = '#2c3052'; g.beginPath(); g.moveTo(X(-1), Y(0)); g.lineTo(X(1), Y(0)); g.stroke();
     const c = g.createLinearGradient(X(-1), 0, X(1), 0);
     for (const x of [0, 0.5, 1]) c.addColorStop(x, color(2 * x - 1));
@@ -107,9 +98,9 @@
   }
 
   // ---------- プリセット ----------
-  function presetState(pr) { return Object.assign(base(), { n: pr.n, f: pr.f, g: pr.g, k: pr.k, rate: pr.rate }); }
+  function presetState(pr) { return Object.assign(base(), { u: pr.u, h: pr.h, g: pr.g, k: pr.k, tau: tauOf(pr.tau) }); }
   const same = (a, b) => Object.keys(a).every((k) => a[k] === b[k]);
-  function loadPreset(pr) { st = presetState(pr); comp = st.n - 1; running = true; apply(true); updatePlay(); }
+  function loadPreset(pr) { st = presetState(pr); show = pr.show || 0; running = true; apply(true); updatePlay(); }
   function buildPresets() {
     $('presets').innerHTML = '';
     for (const pr of PRESETS) {
@@ -156,14 +147,14 @@
   function color(v) { const x = (Math.max(-1, Math.min(1, v)) + 1) / 2, h = x < 0.5 ? 0 : 1, f = x < 0.5 ? x * 2 : x * 2 - 1, a = GC[h], b = GC[h + 1]; return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * f)).join(',')})`; }
   const PL = 41, pal = Array.from({ length: PL }, (_, q) => color(-1 + 2 * q / (PL - 1)));   // 色は 41 段階にまとめて描く
   function draw() {
-    const { s, x: ox, y: oy } = view, a = area(), { x, y, N: n, n: m } = S, A = S.a;
+    const { s, x: ox, y: oy } = view, a = area(), { x, y, N: n } = S, A = shown();
     ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, a.w, a.h); ctx.clip();
     ctx.fillStyle = '#090a18'; ctx.fillRect(ox, oy, S.W * s, S.H * s);
     const x0 = -ox / s - 1, x1 = (a.w - ox) / s + 1, y0 = -oy / s - 1, y1 = (a.h - oy) / s + 1, rc = Math.max(1.5, 0.15 * s);
     const by = Array.from({ length: PL }, () => []);
-    for (let i = 0; i < n; i++) if (x[i] > x0 && x[i] < x1 && y[i] > y0 && y[i] < y1) by[Math.round((Math.max(-1, Math.min(1, A[i * m + comp])) + 1) * (PL - 1) / 2)].push(i);
+    for (let i = 0; i < n; i++) if (x[i] > x0 && x[i] < x1 && y[i] > y0 && y[i] < y1) by[Math.round((Math.max(-1, Math.min(1, A[i])) + 1) * (PL - 1) / 2)].push(i);
     for (let q = 0; q < PL; q++) {
       if (!by[q].length) continue;
       ctx.fillStyle = pal[q]; ctx.beginPath();
@@ -177,8 +168,8 @@
   function showPick() {
     $('pick').hidden = pick < 0;
     if (pick < 0) return;
-    const v = Array.from(S.a.subarray(pick * S.n, (pick + 1) * S.n));
-    $('pick').innerHTML = 'a = (' + v.map((z) => `<span class="chip" style="background:${color(z)}"></span><b>${z.toFixed(2)}</b>`).join(', ') + ')';
+    const one = (name, z) => `${name} = <span class="chip" style="background:${color(z)}"></span><b>${z.toFixed(2)}</b>`;
+    $('pick').innerHTML = one('x', S.qx[pick]) + '　' + one('y', S.qy[pick]);
   }
 
   // ---------- controls ----------
@@ -197,10 +188,15 @@
   function setPanel(v) { panelShown = v; $('panel').hidden = !v; document.body.classList.toggle('nopanel', !v); $('show').hidden = v; layout(); drawDist(); }
   function again() { seed = newSeed(); start(); }
   const setRule = (k) => (v) => { st[k] = v; rule = ruleOf(); S.rule = rule; markPreset(); };
+  const secs = (i) => { const v = Q.tau.v(i); return v === Infinity ? '∞' : `${v < 10 ? v.toFixed(1) : Math.round(v)} 秒`; };
 
   function buildUI() {
-    slider({ label: '成分の数', min: 1, max: NMAX, fmt: (v) => `${v} 個`, done: () => { comp = st.n - 1; apply(true); } }, 'p-n', () => st.n, (v) => { st.n = v; });
-    slider({ label: '伝搬の速さ', min: 0, max: Q.rate.n, fmt: (i) => `${Q.rate.v(i).toFixed(1)} 回/秒` }, 'p-rate', () => st.rate, setRule('rate'));
+    for (const [m, name] of ['x', 'y'].entries()) {
+      const b = document.createElement('button'); b.textContent = name;
+      b.addEventListener('click', () => { show = m; markShow(); drawDist(); });
+      $('comps').appendChild(b);
+    }
+    slider({ label: '記憶の時間 τ', min: 0, max: Q.tau.n, fmt: secs }, 'p-tau', () => st.tau, setRule('tau'));
     slider({ label: '強さ', min: 0, max: Q.k.n, fmt: (i) => Q.k.v(i).toFixed(2) }, 'p-k', () => st.k, setRule('k'));
     slider({ label: 'r_max', min: 0, max: Q.rq.n, fmt: (i) => Q.rq.v(i).toFixed(1) }, 'p-rm', () => st.rq, setRule('rq'));
     const setP = (k) => (v) => { st[k] = v; Object.assign(S.p, simP()); markPreset(); };
@@ -208,7 +204,7 @@
     slider({ label: '温度', min: 0, max: Q.T.n, fmt: (i) => Q.T.v(i).toFixed(3) }, 'p-T', () => st.T, setP('T'));
     slider({ label: '粒子の数', min: 5, max: 60, fmt: (v) => `${v * 100} 個`, done: start }, 'p-N', () => N / 100, (v) => { N = v * 100; });
     slider({ label: '再生速度', min: 1, max: 8, fmt: (v) => `${v} 倍` }, 'p-speed', () => speed, (v) => { speed = v; });
-    for (const k of ['f', 'g', 'rmin']) $('f-' + k).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => typed(k), 300); });
+    for (const k of INPUTS) $('f-' + k).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => typed(k), 300); });
     $('play').addEventListener('click', () => { running = !running; updatePlay(); });
     $('restart').addEventListener('click', again);
     $('hide').addEventListener('click', () => setPanel(false));
